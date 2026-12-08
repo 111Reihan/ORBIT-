@@ -13,7 +13,7 @@
     "test:e2e": "node tools/run-e2e.mjs"
   },
   "optionalDependencies": {
-    "nodemailer": "^10.6.1"
+    "nodemailer": "^10.6.3"
   },
   "devDependencies": {
     "axe-core": "^4.14.1"
