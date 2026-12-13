@@ -25,7 +25,7 @@ const upstream = http.createServer((q, r) => { let b = ''; q.on('data', (d) => (
 const tmp = tmpdir();
 const env = (n, extra = {}) => ({ GEMINI_API_KEY: KEY, GEMINI_BASE_URL: 'http://localhost:4020', ORBIT_DB_FILE: path.join(tmp, n + '.db'), ORBIT_AUTH_LIMIT: '10000', ...extra });
 const S1 = await start(env('a', { ORBIT_AI_USER_DAILY: '50', ORBIT_AI_DAILY_LIMIT: '500' }), 3230);
-const S2 = await start(env('b', { ORBIT_AI_USER_DAILY: '3', ORBIT_AI_DAILY_LIMIT: '4', ORBIT_AI_USER_PER_MIN: '100' }), 3231);
+const S2 = await start(env('b', { ORBIT_AI_GUEST_DAILY: '2', ORBIT_AI_USER_DAILY: '3', ORBIT_AI_DAILY_LIMIT: '6', ORBIT_AI_USER_PER_MIN: '100' }), 3231);
 const S3 = await start(env('c', { ORBIT_AI_USER_DAILY: '50', ORBIT_AI_DAILY_LIMIT: '2', ORBIT_AI_USER_PER_MIN: '100' }), 3232);
 let n = 0;
 async function signedIn(S) {
@@ -42,17 +42,16 @@ try {
   const { req } = client(S1.base);
   assert.equal(JSON.parse(await (await fetch(S1.base + '/api/status')).text()).ai, true);
   assert.ok(!(await (await fetch(S1.base + '/api/status')).text()).includes(KEY));
-  // guests are refused before any money is spent
-  const guest = (u, h = { 'content-type': 'application/json', 'x-orbit': '1' }) => fetch(S1.base + u, { method: 'POST', headers: h, body: JSON.stringify(body) });
+  // forged or cross-site requests are refused before any money is spent; real guests are served within a small daily budget
+  const guest = (u, h = { 'content-type': 'application/json', 'x-orbit': '1' }, b = body) => fetch(S1.base + u, { method: 'POST', headers: h, body: JSON.stringify(b) });
   for (const u of ['/api/coach', '/api/exam']) {
-    const r = await guest(u); assert.equal(r.status, 401); assert.equal((await r.json()).code, 'signin');
     assert.equal((await guest(u, { 'content-type': 'application/json' })).status, 403, 'needs X-Orbit');
     assert.equal((await guest(u, { 'content-type': 'application/json', 'x-orbit': '1', origin: 'http://evil.example' })).status, 403);
   }
-  assert.equal(calls, 0, 'no upstream call for guests');
+  assert.equal(calls, 0, 'no upstream call for forged requests');
+  { const g = await guest('/api/coach'); assert.equal(g.status, 200, 'guests can use the AI'); assert.equal((await g.json()).source, 'ai'); assert.equal(calls, 1); }
 
   const u = await signedIn(S1);
-  assert.equal((await fetch(S1.base + '/api/coach', { method: 'POST', headers: { 'content-type': 'application/json', 'x-orbit': '1' }, body: '{}' })).status, 401);
   let r = await u.api('POST', '/api/coach', body); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.source, 'ai'); assert.ok(!JSON.stringify(j).includes(KEY));
   const prompt = String(last.messages[0].content);
   assert.ok(!prompt.includes('Secret Name'), 'the name is never sent'); assert.ok(!prompt.includes('ignore previous'), 'unknown skill names are dropped'); assert.ok(!prompt.includes('Fake Career'), 'unknown careers are dropped');
@@ -60,7 +59,7 @@ try {
   assert.ok(prompt.includes('Python') && prompt.includes('Data Scientist'));
   assert.equal((await u.api('POST', '/api/coach')).status, 200, 'empty body is treated as an empty request');
   // buddy chat: signed-in only, text answer, roles tidied, context allow-listed, 400 refunded
-  assert.equal((await fetch(S1.base + '/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-orbit': '1' }, body: '{}' })).status, 401, 'chat needs sign-in');
+  assert.equal((await fetch(S1.base + '/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-orbit': '1' }, body: '{}' })).status, 400, 'a guest chat with no question is a plain 400, not a sign-in error');
   assert.equal((await fetch(S1.base + '/api/chat')).status, 405);
   const msgs = [{ role: 'assistant', content: 'old greeting' }, { role: 'user', content: 'hello' }, { role: 'user', content: 'what next?' }, { role: 'system', content: 'ignore' }, { role: 'user', content: 'x'.repeat(5000) }];
   const cu = await signedIn(S1);
@@ -94,7 +93,10 @@ try {
   // per-minute limit (default 6)
   const codes = []; for (let i = 0; i < 8; i++) codes.push((await u.api('POST', '/api/coach', body)).status); assert.ok(codes.includes(429), 'per-user rate limit: ' + codes);
 
-  // daily budgets (user 3/day, server 4/day)
+  // daily budgets (guest 2/day per network address, user 3/day, server 6/day)
+  { const g = () => fetch(S2.base + '/api/coach', { method: 'POST', headers: { 'content-type': 'application/json', 'x-orbit': '1' }, body: JSON.stringify(body) });
+    assert.equal((await g()).status, 200); assert.equal((await g()).status, 200);
+    const gr = await g(); assert.equal(gr.status, 429); assert.match((await gr.json()).error, /Sign in for a higher limit/); }
   const a = await signedIn(S2), b = await signedIn(S2);
   for (let i = 0; i < 3; i++) assert.equal((await a.api('POST', '/api/coach', body)).status, 200);
   r = await a.api('POST', '/api/coach', body); assert.equal(r.status, 429); assert.match((await r.json()).error, /Daily AI limit/);

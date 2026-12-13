@@ -58,11 +58,11 @@ try {
   let s = await (await get(3200, '/api/status')).json(); assert.equal(s.ai, false);
   const H = { 'content-type': 'application/json', 'x-orbit': '1' };
   assert.equal((await get(3200, '/api/coach', { method: 'POST', headers: H, body: '{}' })).status, 503);
-  // key present: status does not reveal it; AI needs a signed-in account (full AI tests: ai.test.mjs)
+  // key present: status does not reveal it; guests may use the AI within a small budget (full AI tests: ai.test.mjs)
   const st = await (await get(3201, '/api/status')).text(); assert.ok(!st.includes(KEY)); assert.equal(JSON.parse(st).ai, true);
-  assert.equal((await get(3201, '/api/coach', { method: 'POST', headers: H, body: '{}' })).status, 401);
+  assert.equal((await get(3201, '/api/coach', { method: 'POST', headers: H, body: '{}' })).status, 200);
   assert.equal((await get(3201, '/api/coach', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 403);
-  assert.equal(upstreamCalls, 0, 'guests never reach the paid API');
+  assert.equal(upstreamCalls, 1, 'only the one well-formed guest request reached the upstream API');
   // unauthenticated data and account routes
   for (const [m, u] of [['GET', '/api/data'], ['PUT', '/api/data'], ['DELETE', '/api/me'], ['GET', '/api/auth/sessions']]) assert.equal((await get(3201, u, { method: m, headers: H, body: m === 'PUT' ? '{}' : undefined })).status, 401, m + ' ' + u);
   // error responses never carry stack traces or file paths

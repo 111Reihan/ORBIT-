@@ -68,7 +68,7 @@ Orbit turns "what should I become?" into a plan a student can follow.
 | **Test and track** | Exams built from the student's goal and gaps, streaks and charts, and a printable portfolio. |
 | **Ask** | A docked AI study buddy answers doubts. It accepts photos, PDFs, text files, pasted images and voice input. |
 
-Everything works without an account, and guest progress stays in the browser. Signing in adds sync across devices and the AI chat.
+Everything works without an account, and guest progress stays in the browser. Signing in (email, Google, Facebook or Apple) adds sync across devices and a higher AI allowance. The AI study buddy also works for guests, with a small daily limit.
 
 **Why it works for judges and students alike:** the career engine is deterministic and explainable, so it runs and can be tested with no AI key. Gemini is added where language understanding helps: study doubts and coaching.
 
@@ -137,7 +137,8 @@ The AI study buddy is a single assistant, not a multi-agent system.
 
 | Control | Setting |
 |---|---|
-| AI calls per signed-in user per minute | 6 (`ORBIT_AI_USER_PER_MIN`) |
+| AI calls per user or guest per minute | 6 (`ORBIT_AI_USER_PER_MIN`) |
+| AI calls per guest per day (by network address) | 12 (`ORBIT_AI_GUEST_DAILY`) |
 | AI calls per user per day | 30 (`ORBIT_AI_USER_DAILY`) |
 | AI calls for the whole server per day | 300 (`ORBIT_AI_DAILY_LIMIT`) |
 | Sign-in related calls per client per minute | 30 (`ORBIT_AUTH_LIMIT`) |
@@ -155,6 +156,7 @@ The AI study buddy is a single assistant, not a multi-agent system.
 ## Security and privacy
 
 - Passwords are hashed with scrypt, and sessions are stored hashed.
+- Social sign-in uses the authorization-code flow with a one-time state value (and PKCE for Google). An account joins an existing one only when the provider vouches for the same confirmed email.
 - Profile, progress and emails are encrypted at rest.
 - Strict CSP, `nosniff`, no framing, and same-origin only requests.
 - The Gemini key is read from the server environment and sent only in a request header. It is never sent to the browser.
@@ -189,14 +191,19 @@ Build command `npm ci`, start command `npm start`, health check path `/healthz`.
 | `BASE_URL` | Public address, such as `https://infriqa-hackathon.onrender.com`. Used in email links. |
 | `ORBIT_DATA_KEY` | 64 hex characters that encrypt stored data. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Never change it after users sign up. |
 | `GEMINI_API_KEY` | Free key from Google AI Studio |
-| `SMTP_URL` | Needed for sign-up in production, for example `smtps://name%40gmail.com:APP_PASSWORD@smtp.gmail.com:465` |
+| `SMTP_URL` | Needed for email sign-up in production, for example `smtps://name%40gmail.com:APP_PASSWORD@smtp.gmail.com:465` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turns on Google sign-in. Create an OAuth client at https://console.cloud.google.com/apis/credentials and add the redirect address below. |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Turns on Facebook sign-in (https://developers.facebook.com/apps). |
+| `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Turns on Apple sign-in. Needs a paid Apple Developer account (Services ID and a Sign in with Apple key). |
+
+Register `https://YOUR-SITE/api/auth/oauth/google/callback` with Google, and the same path with `facebook` or `apple` for the others. A provider whose values are missing shows as a greyed-out button, so nothing breaks while it is not set up.
 
 `/healthz` shows that the process is up. `/api/status` shows whether AI and email are configured. A healthy process does not prove Gemini or email are working, so test a sign-up and a chat message after each deploy.
 
 ## Tests and CI
 
 ```sh
-npm test                 # unit, security, auth, AI, hardening and engine tests
+npm test                 # unit, security, auth, social sign-in (fake provider), AI, hardening and engine tests
 npm run test:e2e         # browser tests with accessibility checks
 python3 tools/intro-check.py http://localhost:3000   # opening sequence; server must be running
 node --env-file=.env tools/check-ai.mjs              # one real Gemini call to confirm your key works

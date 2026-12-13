@@ -203,7 +203,6 @@
   // Ask for coaching. Returns { source: 'ai'|'demo', result, note? }. Never throws.
   async function coach(task, question) {
     const s = await status(); await mePromise;
-    if (s.ai && !user) return { source: 'demo', result: E.demoAdvice(state, task), note: 'AI coaching is for signed-in accounts (it costs money to run). Sign in to turn it on. This is the free rule-based version.' };
     if (s.ai) {
       try {
         const r = await fetch('/api/coach', { method: 'POST', headers: H, body: JSON.stringify(E.makeCoachPayload(state, task, question)) });
@@ -223,7 +222,6 @@
     const demo = (note) => Object.assign({ source: 'demo', note: withFiles ? 'I can only read files when the AI is on.' + (note ? ' ' + note : '') : note }, E.buddyReply(state, question));
     const s = await status(); await mePromise;
     if (!s.ai) return demo('');
-    if (!user) return demo('I answer with simple rules until you sign in. Sign in to chat with the AI.');
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: H, body: JSON.stringify({ messages: history.slice(-10), context: E.makeCoachPayload(state, 'career_advice'), files: withFiles ? files : undefined }) });
       const j = await r.json();
@@ -308,7 +306,7 @@
   g.Orbit = { mark: MARK, glide, popovers, readyCard, get state() { return state; }, get user() { return user; }, logout, ready: mePromise, save, reset, markActive, streak, esc, $, $$, toast, coach, buddy, coachHTML, wireCoach, bar, status };
   document.addEventListener('DOMContentLoaded', () => {
     renderShell();
-    const sc = document.createElement('script'); sc.src = 'js/buddy.js'; sc.defer = true; document.body.appendChild(sc); // cat helper, loaded after the shell
+    if (document.body.dataset.page !== 'login') { const sc = document.createElement('script'); sc.src = 'js/buddy.js'; sc.defer = true; document.body.appendChild(sc); } // cat helper, loaded after the shell (not on the sign-in page)
     const sk = document.createElement('script'); sk.src = 'js/sky.js'; sk.defer = true; document.body.appendChild(sk); // night-sky background
   });
 })(window);

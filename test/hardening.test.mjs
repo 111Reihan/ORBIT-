@@ -106,7 +106,7 @@ try {
   // ---- headers, status, portfolio validation ----
   { const r = await fetch(base(3230) + '/index.html'); const csp = r.headers.get('content-security-policy');
     assert.ok(!/unsafe-inline|unsafe-eval/.test(csp), 'CSP has no unsafe-inline'); assert.match(csp, /object-src 'none'/);
-    assert.deepEqual(Object.keys(await (await fetch(base(3230) + '/api/status')).json()).sort(), ['ai', 'email', 'mail'], 'status exposes no model name or setup hints');
+    assert.deepEqual(Object.keys(await (await fetch(base(3230) + '/api/status')).json()).sort(), ['ai', 'email', 'mail', 'oauth'], 'status exposes no model name or setup hints');
     for (const f of fs.readdirSync(path.join(import.meta.dirname, '..', 'public')).filter((x) => x.endsWith('.html'))) assert.ok(!/ style="/.test(fs.readFileSync(path.join(import.meta.dirname, '..', 'public', f), 'utf8')), f + ' has no inline style');
     await verified(H, { api }, 'port@example.com'); const j = jar(); await api(j, 'POST', '/api/auth/login', { email: 'port@example.com', password: PW });
     const projects = { 'data-scientist:python:3': { url: 'javascript:alert(1)', note: '<img src=x onerror=alert(1)>'.repeat(40) }, 'data-scientist:sql:3': { url: 'http://insecure.example.com/x', note: 'ok' },

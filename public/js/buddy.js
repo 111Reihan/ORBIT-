@@ -220,10 +220,10 @@
   if (read(sessionStorage, OPEN, false)) setOpen(true, true);
   O.ready.then(() => O.status()).then((s) => {
     mode = { ai: Boolean(s.ai), signedIn: Boolean(O.user) };
-    const b = $('#bdMode'), on = mode.ai && mode.signedIn;
-    b.textContent = on ? 'AI: Gemini' : mode.ai ? 'AI: sign in' : 'Demo mode';
+    const b = $('#bdMode'), on = mode.ai;
+    b.textContent = on ? 'AI: Gemini' : 'Demo mode';
     b.className = 'badge ' + (on ? 'ai' : 'demo');
-    b.title = on ? 'Answers come from Gemini. Attached files are sent to it.' : mode.ai ? 'Sign in to chat with the AI. Until then answers come from simple rules, not AI.' : 'No AI key on this server. Answers come from simple rules, not AI.';
+    b.title = on ? 'Answers come from Gemini. Attached files are sent to it.' : 'No AI key on this server. Answers come from simple rules, not AI.';
     if (!history.length) render();
   });
 })(window);

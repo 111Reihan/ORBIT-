@@ -29,7 +29,7 @@ const login = async (email, password = 'longenough1', extra = {}) => { const j =
 try {
   // ---------- status / configuration ----------
   let st = await (await fetch(base + '/api/status')).json();
-  assert.deepEqual(Object.keys(st).sort(), ['ai', 'email', 'mail']); assert.equal(st.email, true); assert.equal(st.mail, 'console');
+  assert.deepEqual(Object.keys(st).sort(), ['ai', 'email', 'mail', 'oauth']); assert.equal(st.email, true); assert.equal(st.mail, 'console');
 
   // ---------- email + password ----------
   { const j = jar();
