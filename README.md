@@ -68,7 +68,7 @@ Orbit turns "what should I become?" into a plan a student can follow.
 | **Test and track** | Exams built from the student's goal and gaps, streaks and charts, and a printable portfolio. |
 | **Ask** | A docked AI study buddy answers doubts. It accepts photos, PDFs, text files, pasted images and voice input. |
 
-Everything works without an account, and guest progress stays in the browser. Signing in (email, Google, Facebook or Apple) adds sync across devices and a higher AI allowance. The AI study buddy also works for guests, with a small daily limit.
+Everything works without an account, and guest progress stays in the browser. Signing in (email, Google or Apple) adds sync across devices and a higher AI allowance. The AI study buddy also works for guests, with a small daily limit.
 
 **Why it works for judges and students alike:** the career engine is deterministic and explainable, so it runs and can be tested with no AI key. Gemini is added where language understanding helps: study doubts and coaching.
 
@@ -193,10 +193,9 @@ Build command `npm ci`, start command `npm start`, health check path `/healthz`.
 | `GEMINI_API_KEY` | Free key from Google AI Studio |
 | `SMTP_URL` | Needed for email sign-up in production, for example `smtps://name%40gmail.com:APP_PASSWORD@smtp.gmail.com:465` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turns on Google sign-in. Create an OAuth client at https://console.cloud.google.com/apis/credentials and add the redirect address below. |
-| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Turns on Facebook sign-in (https://developers.facebook.com/apps). |
 | `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Turns on Apple sign-in. Needs a paid Apple Developer account (Services ID and a Sign in with Apple key). |
 
-Register `https://YOUR-SITE/api/auth/oauth/google/callback` with Google, and the same path with `facebook` or `apple` for the others. A provider whose values are missing shows as a greyed-out button, so nothing breaks while it is not set up.
+Register `https://YOUR-SITE/api/auth/oauth/google/callback` with Google, and the same path with `apple` for Apple. A provider whose values are missing shows as a greyed-out button, so nothing breaks while it is not set up.
 
 `/healthz` shows that the process is up. `/api/status` shows whether AI and email are configured. A healthy process does not prove Gemini or email are working, so test a sign-up and a chat message after each deploy.
 

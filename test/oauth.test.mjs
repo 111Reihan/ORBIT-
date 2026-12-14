@@ -1,4 +1,4 @@
-// Google / Facebook / Apple sign-in, tested end to end against a fake provider (real providers need real credentials).
+// Google / Apple sign-in, tested end to end against a fake provider (real providers need real credentials).
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
@@ -50,9 +50,9 @@ const me = async (j) => (await (await api(j, 'GET', '/api/me')).json()).user;
 
 try {
   // nothing configured: the buttons are inactive and the routes say why
-  assert.deepEqual((await (await fetch(N.base + '/api/status')).json()).oauth, { google: false, facebook: false, apple: false });
+  assert.deepEqual((await (await fetch(N.base + '/api/status')).json()).oauth, { google: false, apple: false });
   { const r = await fetch(N.base + '/api/auth/oauth/google/start', { redirect: 'manual' }); assert.equal(r.status, 302); assert.match(r.headers.get('location'), /login\.html\?error=notset/); assert.ok(!r.headers.get('set-cookie'), 'no state cookie when not configured'); }
-  assert.deepEqual((await (await fetch(S.base + '/api/status')).json()).oauth, { google: true, facebook: true, apple: true });
+  assert.deepEqual((await (await fetch(S.base + '/api/status')).json()).oauth, { google: true, apple: true });
 
   // start: goes to the provider with state, scope and (for Google) a PKCE challenge, and sets a short-lived HttpOnly cookie
   { const r = await fetch(S.base + '/api/auth/oauth/google/start?next=/roadmap.html', { redirect: 'manual' }); assert.equal(r.status, 302);
@@ -61,7 +61,7 @@ try {
     assert.equal(u.searchParams.get('response_type'), 'code'); assert.equal(u.searchParams.get('code_challenge_method'), 'S256'); assert.match(u.searchParams.get('scope'), /email/);
     assert.equal(u.searchParams.get('redirect_uri'), S.base + '/api/auth/oauth/google/callback');
     const c = r.headers.get('set-cookie'); assert.match(c, /orbit_oauth=/); assert.match(c, /HttpOnly/); assert.match(c, /Max-Age=600/); assert.match(c, /SameSite=Lax/); }
-  { const r = await fetch(S.base + '/api/auth/oauth/facebook/start', { redirect: 'manual' }); assert.ok(!new URL(r.headers.get('location')).searchParams.get('code_challenge'), 'Facebook gets no PKCE'); }
+  { const r = await fetch(S.base + '/api/auth/oauth/facebook/start', { redirect: 'manual' }); assert.ok(r.status >= 400, 'Facebook sign-in no longer exists'); }
   { const r = await fetch(S.base + '/api/auth/oauth/apple/start', { redirect: 'manual' }); assert.equal(new URL(r.headers.get('location')).searchParams.get('response_mode'), 'form_post'); }
   assert.equal((await fetch(S.base + '/api/auth/oauth/google/start', { method: 'POST', redirect: 'manual' })).status, 405);
   assert.ok((await fetch(S.base + '/api/auth/oauth/twitter/start', { redirect: 'manual' })).status >= 400, 'unknown provider is refused');
@@ -85,12 +85,10 @@ try {
   const pj = jar(); await api(pj, 'POST', '/api/auth/login', { email, password: 'longenough1' }); const alice = await me(pj); assert.ok(alice && alice.id);
   profile = { sub: 'g-2', email, email_verified: true, name: 'Alice G' };
   assert.equal((await me((await signIn('google')).j)).id, alice.id, 'verified Google email joins the confirmed account');
-  profile = { id: 'f-1', sub: 'f-1', email, name: 'Alice F' };
-  const fb = await me((await signIn('facebook')).j); assert.notEqual(fb.id, alice.id, 'an address Facebook does not vouch for never joins an existing account');
   profile = { sub: 'g-3', email, email_verified: false, name: 'Mallory' };
   assert.notEqual((await me((await signIn('google')).j)).id, alice.id, 'unverified Google email never joins an account');
-  // no email at all (Facebook phone-only accounts) still works
-  profile = { id: 'f-2', name: 'No Mail' }; const nm = await me((await signIn('facebook')).j); assert.equal(nm.email, ''); assert.equal(nm.name, 'No Mail');
+  // Apple may hide the email; an account with no address still works
+  profile = { sub: 'a-0', name: 'No Mail' }; { const nm = await me((await signIn('apple')).j); assert.equal(nm.email, ''); assert.equal(nm.name, 'No Mail'); }
 
   // Apple answers with a form POST from another site
   { profile = { sub: 'a-1', email: 'apple@example.com', email_verified: true, name: 'Ap' };
