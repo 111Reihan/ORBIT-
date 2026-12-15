@@ -45,7 +45,7 @@
       <button class="btn" type="submit">Start exam</button></form>
       <section class="card u-mt20"><h2>Past exams</h2>${history()}</section>`;
     const form = $('#setup');
-    Promise.all([Orbit.status(), Orbit.ready]).then(([st, me]) => { const r = $('input[name=src][value=ai]'); if (!r) return; const ok = st.ai && me.user; r.disabled = !ok; $('#aiHint').textContent = ok ? ' Written by Gemini for your levels, then graded by Orbit. May contain mistakes.' : st.ai ? ' Sign in to use AI-written questions (they cost money to generate). The built-in bank is free.' : ' Turn on AI mode by adding an API key on the server. Not available right now.'; });
+    Orbit.status().then((st) => { const r = $('input[name=src][value=ai]'); if (!r) return; const ok = st.ai; r.disabled = !ok; $('#aiHint').textContent = ok ? ' Written by Gemini for your levels, then graded by Orbit. May contain mistakes.' : ' Turn on AI mode by adding an API key on the server. Not available right now.'; });
     const current = () => ({ scope: $('input[name=scope]:checked', form).value, picked: $$('input[name=pick]:checked', form).map((i) => i.value), count: Number($('#count').value), difficulty: $('#diff').value, timed: Number($('#timed').value), src: $('input[name=src]:checked', form).value });
     const ids = (c) => E.examSkills(s, c.scope, c.picked);
     const paint = () => {

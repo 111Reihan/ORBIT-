@@ -1,7 +1,7 @@
 // Orbit Buddy: a small cat in a corner. Click it and a chat panel docks on the right, beside the page instead of over it.
 // Students can type a doubt, attach files (photos, PDFs, text and code), paste or drop them in, or dictate by voice.
 // The cat can be dragged or nudged with the arrow keys; its place is remembered in this browser.
-// Answers come from Gemini when the server has a key and the student is signed in; otherwise from simple rules (labelled).
+// Answers come from Gemini when the server has a key for everyone; otherwise from simple rules (labelled).
 (function (g) {
   'use strict';
   const O = g.Orbit;
@@ -19,7 +19,7 @@
   if (!Array.isArray(history)) history = [];
   history = history.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-30)
     .map((m) => Object.assign({}, m, { names: Array.isArray(m.names) ? m.names.slice(0, MAX_FILES).map(String) : [] }));
-  let busy = false, dragMoved = false, mode = { ai: false, signedIn: false }, files = [], rec = null, errTimer = 0;
+  let busy = false, dragMoved = false, mode = { ai: false }, files = [], rec = null, errTimer = 0;
 
   const CAT = '<img src="img/buddy.jpg" alt="" width="256" height="256" draggable="false">';
   const ico = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
@@ -218,12 +218,12 @@
 
   place(); render(); renderTray();
   if (read(sessionStorage, OPEN, false)) setOpen(true, true);
-  O.ready.then(() => O.status()).then((s) => {
-    mode = { ai: Boolean(s.ai), signedIn: Boolean(O.user) };
-    const b = $('#bdMode'), on = mode.ai && mode.signedIn;
-    b.textContent = on ? 'AI: Gemini' : mode.ai ? 'AI: sign in' : 'Demo mode';
+  O.status().then((s) => {
+    mode = { ai: Boolean(s.ai) };
+    const b = $('#bdMode'), on = mode.ai;
+    b.textContent = on ? 'AI: Gemini' : 'Demo mode';
     b.className = 'badge ' + (on ? 'ai' : 'demo');
-    b.title = on ? 'Answers come from Gemini. Attached files are sent to it.' : mode.ai ? 'Sign in to chat with the AI. Until then answers come from simple rules, not AI.' : 'No AI key on this server. Answers come from simple rules, not AI.';
+    b.title = on ? 'Answers come from Gemini. Attached files are sent to it.' : 'No AI key on this server. Answers come from simple rules, not AI.';
     if (!history.length) render();
   });
 })(window);

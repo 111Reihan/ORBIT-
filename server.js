@@ -5,16 +5,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import * as auth from './lib/auth.js';
 import * as db from './lib/db.js';
-import { limited, csrfOk } from './lib/guard.js';
-import { SECURE, IS_PROD, IS_TEST, LOCAL, HOST, isLoopback, BASE, TRUST_PROXY, AI_DAILY_TOTAL, AI_DAILY_USER, AI_PER_MIN_USER } from './lib/config.js';
-import { mailMode } from './lib/mail.js';
+import { limited, csrfOk, clientIp } from './lib/guard.js';
+import crypto from 'node:crypto';
+import { SECURE, IS_PROD, IS_TEST, LOCAL, HOST, isLoopback, BASE, TRUST_PROXY, AI_DAILY_TOTAL, AI_DAILY_GUEST, AI_PER_MIN_USER } from './lib/config.js';
 import { MODEL, hasKey, aiReady, coach, chat, genExam } from './lib/ai.js';
 if (IS_PROD && !SECURE && !LOCAL) { console.error('Refusing to start: BASE_URL must be https:// in production, otherwise cookies cannot be marked Secure.'); process.exit(1); }
 if (!IS_PROD && !IS_TEST && !isLoopback(HOST)) { console.error(`Refusing to start: BASE_URL is localhost (dev mode) but HOST=${HOST} is reachable from the network. Set BASE_URL to your public https URL, or NODE_ENV=production.`); process.exit(1); }
-const legacy = db.importLegacy(process.env.ORBIT_DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'orbit.json'));
-if (legacy) console.log(`Imported ${legacy} account(s) from the old JSON store into SQLite.`);
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -100,20 +97,19 @@ const server = http.createServer(async (req, res) => {
     }
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/api/status' && req.method === 'GET') { // public and minimal: no model name, no setup hints
-      return json(res, 200, { ai: await aiReady(), email: auth.emailEnabled(), mail: mailMode() });
+      return json(res, 200, { ai: await aiReady() });
     }
-    if (await auth.handle(req, res, url, { json, readBody })) return;
     if (url.pathname === '/api/exam' || url.pathname === '/api/coach' || url.pathname === '/api/chat') {
       const isExam = url.pathname === '/api/exam', isChat = url.pathname === '/api/chat';
       if (req.method !== 'POST') return json(res, 405, { error: 'Use POST' });
       if (!csrfOk(req)) return json(res, 403, { error: 'Forbidden' });
       if (!(await aiReady())) return json(res, 503, { error: 'AI is not configured on this server.' + (isExam ? '' : ' Using demo mode.') });
-      const user = auth.currentUser(req); // AI costs money: signed-in users only, with per-user and whole-server budgets
-      if (!user) return json(res, 401, { error: 'Sign in to use AI features. Demo mode stays free for everyone.', code: 'signin' });
-      if (limited('ai:' + user.id, AI_PER_MIN_USER)) return json(res, 429, { error: 'Too many requests. Try again in a minute.' });
-      if (!db.spend('ai:user:' + user.id, AI_DAILY_USER)) return json(res, 429, { error: 'Daily AI limit reached for your account. Try again tomorrow.' });
-      if (!db.spend('ai:all', AI_DAILY_TOTAL)) { db.refund('ai:user:' + user.id); return json(res, 429, { error: 'The server has reached its daily AI limit. Try again tomorrow.' }); }
-      const giveBack = () => { db.refund('ai:user:' + user.id); db.refund('ai:all'); };
+      // AI has a cost, so every caller shares a small daily budget per network address (stored as a hash).
+      const who = { id: 'g' + crypto.createHash('sha256').update(clientIp(req)).digest('hex').slice(0, 24), daily: AI_DAILY_GUEST };
+      if (limited('ai:' + who.id, AI_PER_MIN_USER)) return json(res, 429, { error: 'Too many requests. Try again in a minute.' });
+      if (!db.spend('ai:user:' + who.id, who.daily)) return json(res, 429, { error: `Daily AI limit reached for this network. Try again tomorrow.` });
+      if (!db.spend('ai:all', AI_DAILY_TOTAL)) { db.refund('ai:user:' + who.id); return json(res, 429, { error: 'The server has reached its daily AI limit. Try again tomorrow.' }); }
+      const giveBack = () => { db.refund('ai:user:' + who.id); db.refund('ai:all'); };
       let body;
       try { body = JSON.parse(await readBody(req, isChat ? CHAT_BODY : MAX_BODY) || '{}'); } catch (e) {
         giveBack();
@@ -133,7 +129,6 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });
-    if (url.pathname.startsWith('/auth/')) return send(res, 404, 'Not found');
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     serveStatic(req, res, url.pathname);
   } catch (e) {
