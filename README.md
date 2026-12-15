@@ -68,7 +68,7 @@ Orbit turns "what should I become?" into a plan a student can follow.
 | **Test and track** | Exams built from the student's goal and gaps, streaks and charts, and a printable portfolio. |
 | **Ask** | A docked AI study buddy answers doubts. It accepts photos, PDFs, text files, pasted images and voice input. |
 
-Everything works without an account, and guest progress stays in the browser. Signing in (email, Google or Apple) adds sync across devices and a higher AI allowance. The AI study buddy also works for guests, with a small daily limit.
+Orbit needs no account. Progress stays in the student's browser, and the AI study buddy is open to everyone with a small daily limit per network address.
 
 **Why it works for judges and students alike:** the career engine is deterministic and explainable, so it runs and can be tested with no AI key. Gemini is added where language understanding helps: study doubts and coaching.
 
@@ -95,20 +95,18 @@ Everything works without an account, and guest progress stays in the browser. Si
 flowchart LR
   B["Browser<br/>static HTML, CSS and JS, no framework"] -->|same-origin API| S["Node.js server"]
   B --> E["Rule-based career engine<br/>guest progress in localStorage"]
-  S --> A["Auth: scrypt passwords,<br/>sessions, email verification"]
-  S --> D[("SQLite<br/>encrypted profile and progress")]
-  S --> L["Limits: per client,<br/>per user, daily AI budgets"]
+  S --> D[("SQLite<br/>daily AI usage counters only")]
+  S --> L["Limits: per client,<br/>daily AI budgets"]
   S -->|"key stays on the server"| G["Google Gemini API"]
-  S --> M["SMTP<br/>confirmation emails"]
   S --> H["/healthz and /api/status"]
 ```
 
 | Layer | Details |
 |---|---|
 | Frontend | Plain JavaScript modules and CSS. Strict Content Security Policy (no inline script or style). A scroll-driven opening that blends into the app, a logo ring that spins on scroll, a docked chat panel, and a responsive layout checked at 390 px. |
-| Backend | `server.js` and `lib/`: auth, database, encryption, AI, mail and rate limits. No web framework, and Gemini is called with `fetch` and no SDK, so the dependency list stays short. |
+| Backend | `server.js` and `lib/`: static files, AI proxy, usage counters and rate limits. No web framework, and Gemini is called with `fetch` and no SDK, so the dependency list stays short. |
 | AI | `lib/ai.js` calls Gemini `generateContent` with structured output for coaching and exams. Inputs are bounded: up to 3 files, 2000 characters per turn, and capped upload sizes. Rate limit and blocked-content replies are turned into plain messages. |
-| Data | Profile, progress and email are encrypted at rest with `ORBIT_DATA_KEY`. Production refuses to start without it. |
+| Data | No accounts and no personal data on the server. Profile and progress live in the browser (`localStorage`). |
 
 The AI study buddy is a single assistant, not a multi-agent system.
 
@@ -116,9 +114,9 @@ The AI study buddy is a single assistant, not a multi-agent system.
 
 | Pillar | Where to look in this repo |
 |---|---|
-| **Design** | The architecture above. The explainable scoring engine and its tests (`lib/`, `test/`). The security model: CSP, encrypted storage, bounded AI inputs, key kept server-side. |
+| **Design** | The architecture above. The explainable scoring engine and its tests (`lib/`, `test/`). The security model: CSP, bounded AI inputs, key kept server-side, no stored personal data. |
 | **Build** | A working Node 22 app with 15 pages. Gemini integration with structured output and file upload. CI on every push: unit and security tests, plus browser tests in Chromium, Firefox and WebKit, including automated accessibility checks. |
-| **Operate** | `GET /healthz` liveness probe and `GET /api/status` readiness flags. Rate limits for sign-in and email. Per-user and server-wide daily AI budgets. A production safety check at startup. See [Operational evidence](#operational-evidence). |
+| **Operate** | `GET /healthz` liveness probe and `GET /api/status` readiness flags. Rate limits and per-address and server-wide daily AI budgets. A production safety check at startup. See [Operational evidence](#operational-evidence). |
 
 ## Operational evidence
 
@@ -137,12 +135,9 @@ The AI study buddy is a single assistant, not a multi-agent system.
 
 | Control | Setting |
 |---|---|
-| AI calls per user or guest per minute | 6 (`ORBIT_AI_USER_PER_MIN`) |
-| AI calls per guest per day (by network address) | 12 (`ORBIT_AI_GUEST_DAILY`) |
-| AI calls per user per day | 30 (`ORBIT_AI_USER_DAILY`) |
+| AI calls per client per minute | 6 (`ORBIT_AI_USER_PER_MIN`) |
+| AI calls per network address per day | 30 (`ORBIT_AI_GUEST_DAILY`) |
 | AI calls for the whole server per day | 300 (`ORBIT_AI_DAILY_LIMIT`) |
-| Sign-in related calls per client per minute | 30 (`ORBIT_AUTH_LIMIT`) |
-| Emails per day for the whole server | 500 (`ORBIT_MAIL_DAILY`) |
 
 **To record from the live host before submitting** (take screenshots from the Render dashboard and Google AI Studio):
 
@@ -155,9 +150,7 @@ The AI study buddy is a single assistant, not a multi-agent system.
 
 ## Security and privacy
 
-- Passwords are hashed with scrypt, and sessions are stored hashed.
-- Social sign-in uses the authorization-code flow with a one-time state value (and PKCE for Google). An account joins an existing one only when the provider vouches for the same confirmed email.
-- Profile, progress and emails are encrypted at rest.
+- No accounts, passwords or emails are collected. Progress stays in the browser.
 - Strict CSP, `nosniff`, no framing, and same-origin only requests.
 - The Gemini key is read from the server environment and sent only in a request header. It is never sent to the browser.
 - Free-tier Gemini requests may be used by Google to improve its products, so students should not share private data. The in-app Privacy page says this.
@@ -177,7 +170,7 @@ Open `http://localhost:3000`. The app works with no secrets. For the AI study bu
 GEMINI_API_KEY=your-key
 ```
 
-Git ignores `.env`. Never commit keys or put them in browser code. Accounts need working email (`SMTP_URL`) in production. In local development, confirmation links are printed to the terminal.
+Git ignores `.env`. Never commit keys or put them in browser code.
 
 ## Deploy
 
@@ -188,21 +181,15 @@ Build command `npm ci`, start command `npm start`, health check path `/healthz`.
 | Variable | Purpose |
 |---|---|
 | `NODE_ENV=production`, `NODE_VERSION=22`, `TRUST_PROXY=1` | Production mode behind the host's proxy |
-| `BASE_URL` | Public address, such as `https://infriqa-hackathon.onrender.com`. Used in email links. |
-| `ORBIT_DATA_KEY` | 64 hex characters that encrypt stored data. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Never change it after users sign up. |
+| `BASE_URL` | Public address, such as `https://infriqa-hackathon.onrender.com`. Must be https in production. |
 | `GEMINI_API_KEY` | Free key from Google AI Studio |
-| `SMTP_URL` | Needed for email sign-up in production, for example `smtps://name%40gmail.com:APP_PASSWORD@smtp.gmail.com:465` |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turns on Google sign-in. Create an OAuth client at https://console.cloud.google.com/apis/credentials and add the redirect address below. |
-| `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Turns on Apple sign-in. Needs a paid Apple Developer account (Services ID and a Sign in with Apple key). |
 
-Register `https://YOUR-SITE/api/auth/oauth/google/callback` with Google, and the same path with `apple` for Apple. A provider whose values are missing shows as a greyed-out button, so nothing breaks while it is not set up.
-
-`/healthz` shows that the process is up. `/api/status` shows whether AI and email are configured. A healthy process does not prove Gemini or email are working, so test a sign-up and a chat message after each deploy.
+`/healthz` shows that the process is up. `/api/status` shows whether AI is configured. A healthy process does not prove Gemini is working, so send a chat message after each deploy.
 
 ## Tests and CI
 
 ```sh
-npm test                 # unit, security, auth, social sign-in (fake provider), AI, hardening and engine tests
+npm test                 # unit, security, AI, hardening and engine tests
 npm run test:e2e         # browser tests with accessibility checks
 python3 tools/intro-check.py http://localhost:3000   # opening sequence; server must be running
 node --env-file=.env tools/check-ai.mjs              # one real Gemini call to confirm your key works

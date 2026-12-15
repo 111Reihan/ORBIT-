@@ -21,80 +21,10 @@
   function save(patch) {
     if (typeof patch === 'function') patch(state); else if (patch) Object.assign(state, patch);
     state.updatedAt = Date.now();
-    pushSoon();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { mem = state; }
     return state;
   }
-  function reset() { user = null; state = defaults(); try { localStorage.removeItem(KEY); } catch (e) { mem = null; } }
-  // ----- account + sync (only when signed in; guests stay local) -----
-  // The server keeps one revision number per account. A save is accepted only if it was based on the latest revision;
-  // otherwise the server answers 409 with its copy, we merge the two and try again. Nothing is silently overwritten.
-  let user = null, syncT, rev = 0, synced = false, dirty = false;
-  const H = { 'Content-Type': 'application/json', 'X-Orbit': '1' };
-  const sig = (s) => JSON.stringify(Object.assign({}, s, { updatedAt: 0 }));
-  const hasContent = (s) => Boolean(s && (s.onboarded || s.assessed || s.career || Object.keys(s.done || {}).length || (s.exams || []).length || Object.keys(s.activity || {}).length));
-  function mergeStates(local, remote, first) {
-    // Newest save wins for profile, ratings and ticked tasks. First sync of a browser: the account wins instead, so a guest session cannot wipe it.
-    const localWins = !first && (local.updatedAt || 0) >= (remote.updatedAt || 0);
-    const base = JSON.parse(JSON.stringify(localWins ? local : remote)), other = localWins ? remote : local;
-    base.activity = Object.assign({}, other.activity); for (const [d, n] of Object.entries((localWins ? local : remote).activity || {})) base.activity[d] = Math.max(Number(base.activity[d]) || 0, Number(n) || 0);
-    const ex = new Map(); for (const e of [...(other.exams || []), ...(base.exams || [])]) ex.set(e.t + ':' + e.total + ':' + e.correct, e);
-    base.exams = [...ex.values()].sort((x, y) => x.t - y.t).slice(-60);
-    const nt = new Map(); for (const n of [...(base.notes || []), ...(other.notes || [])]) nt.set(n.t + ':' + n.text, n);
-    base.notes = [...nt.values()].sort((x, y) => y.t - x.t).slice(0, 100);
-    base.projects = Object.assign({}, other.projects, base.projects);
-    if (first) { base.done = Object.assign({}, local.done, remote.done); }
-    base.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
-    return Object.assign(defaults(), base, { profile: Object.assign(defaults().profile, base.profile) });
-  }
-  const persistLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { mem = state; } };
-  function pushSoon() {
-    if (!user) return;
-    if (!synced) { dirty = true; return; }
-    clearTimeout(syncT); syncT = setTimeout(() => push(0), 700);
-  }
-  async function push(tries) {
-    if (!user) return;
-    try {
-      const r = await fetch('/api/data', { method: 'PUT', headers: H, body: JSON.stringify({ data: state, baseRev: rev }) });
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) { rev = j.rev; return; }
-      if (r.status === 409 && tries < 3) {
-        rev = j.rev;
-        if (j.data) { const m = mergeStates(state, j.data, false); if (sig(m) !== sig(state)) { state = m; persistLocal(); toast('Updated from another device. Reload to see it.'); } }
-        return push(tries + 1);
-      }
-    } catch (e) { /* offline: the next save retries */ }
-  }
-  const mePromise = fetch('/api/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { user: null })).catch(() => ({ user: null }));
-  async function syncDown() {
-    const me = await mePromise; user = me.user;
-    if (!user) return;
-    try {
-      const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) return;
-      const j = await r.json(); rev = j.rev;
-      let first = true; try { first = localStorage.getItem('orbit.uid') !== user.id; } catch (e) { /* ignore */ }
-      if (j.data && hasContent(j.data)) {
-        const m = hasContent(state) ? mergeStates(state, j.data, first) : Object.assign(defaults(), j.data, { profile: Object.assign(defaults().profile, j.data.profile) });
-        const changed = sig(m) !== sig(state), needPush = sig(m) !== sig(j.data);
-        state = m; persistLocal();
-        try { localStorage.setItem('orbit.uid', user.id); } catch (e) { /* ignore */ }
-        synced = true;
-        if (needPush || dirty) await push(0);
-        if (changed) location.reload();
-      } else {
-        synced = true;
-        try { localStorage.setItem('orbit.uid', user.id); } catch (e) { /* ignore */ }
-        if (hasContent(state) || dirty) await push(0);
-      }
-    } catch (e) { /* offline: keep local copy */ }
-  }
-  async function logout() {
-    try { const r = await fetch('/api/auth/logout', { method: 'POST', headers: H, body: '{}' }); await r.text(); } catch (e) { /* ignore */ } // read the body so leaving the page cannot cut the request short
-    try { localStorage.removeItem('orbit.uid'); } catch (e) { /* ignore */ }
-    reset(); location.href = 'index.html';
-  }
-
+  function reset() { state = defaults(); try { localStorage.removeItem(KEY); } catch (e) { mem = null; } }
   const today = () => new Date().toISOString().slice(0, 10);
   function markActive() { save((s) => { s.activity[today()] = (Number(s.activity[today()]) || 0) + 1; }); }
   function streak() {
@@ -139,24 +69,22 @@
   // Orbit symbol: a ring with a dot circling it, the same ring the opening animation dives through.
   const MARK = '<svg class="mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="3"/><g class="mk-orb"><circle cx="16" cy="2.8" r="2.6" fill="currentColor"/></g></svg>';
 
-  // Bottom-left profile: a round button that grows upward into a menu (account, settings, privacy).
+  // Bottom-left profile: a round button that grows upward into a menu (settings, progress, portfolio).
   function renderProfile() {
     const I = g.OrbitIcons, layout = $('.layout');
     if (!layout) return;
     let pf = $('#profile');
     const wasOpen = !!pf && pf.classList.contains('open');
     if (!pf) { pf = document.createElement('div'); pf.id = 'profile'; layout.appendChild(pf); wireProfile(pf); }
-    const name = user ? user.name : state.profile.name || 'Guest';
+    const name = state.profile.name || 'Guest';
     const ic = (n) => `<span class="pf-ic" aria-hidden="true">${I.glyph(n, 16)}</span>`;
-    pf.innerHTML = `<div class="pf-box"><button id="pfBtn" class="pf-btn" type="button" aria-expanded="false" aria-controls="pfList" aria-label="Account menu for ${esc(name)}"><span class="avatar" aria-hidden="true">${esc(name[0].toUpperCase())}</span><span class="pf-who"><b>${esc(name)}</b><small>${user ? 'Signed in · progress saved' : 'Guest · saved on this device only'}</small></span></button>
+    pf.innerHTML = `<div class="pf-box"><button id="pfBtn" class="pf-btn" type="button" aria-expanded="false" aria-controls="pfList" aria-label="Profile menu for ${esc(name)}"><span class="avatar" aria-hidden="true">${esc(name[0].toUpperCase())}</span><span class="pf-who"><b>${esc(name)}</b><small>Saved on this device only</small></span></button>
       <ul id="pfList" class="pf-list">
         <li><a class="pf-link" href="settings.html"${page0 === 'settings' ? ' aria-current="page"' : ''}>${ic('user')}Profile</a></li>
         <li><a class="pf-link" href="progress.html"${page0 === 'progress' ? ' aria-current="page"' : ''}>${ic('chart-no-axes-column')}Progress</a></li>
         <li><a class="pf-link" href="portfolio.html"${page0 === 'portfolio' ? ' aria-current="page"' : ''}>${ic('briefcase')}Portfolio</a></li>
-        <li>${user ? `<button id="logoutBtn" class="pf-link" type="button">${ic('log-out')}Sign out</button>` : `<a class="pf-link" href="login.html">${ic('log-in')}Sign in to save</a>`}</li>
       </ul></div>`;
     glide($('#pfList'), 'li');
-    const lb = $('#logoutBtn'); if (lb) lb.addEventListener('click', logout);
     if (wasOpen) setProfile(true);
   }
   const page0 = document.body.dataset.page;
@@ -171,7 +99,7 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pf.classList.contains('open')) { setProfile(false); const b = $('#pfBtn'); if (b) b.focus(); } });
     pf.addEventListener('focusout', (e) => { if (!pf.contains(e.relatedTarget)) setProfile(false); });
   }
-  const GUEST_SKIP = ['index', 'onboarding', 'settings', 'login'];
+  const GUEST_SKIP = ['index', 'onboarding', 'settings'];
   function renderShell() {
     const page = document.body.dataset.page;
     const nav = $('#nav');
@@ -184,14 +112,13 @@
     nav.innerHTML = `<a class="brand" href="index.html"><span class="brand-icon" aria-hidden="true">${MARK}</span>orbit</a>
       <nav aria-label="Main"><ul class="dd">${NAV.map((n, i) => (typeof n[1] === 'string' ? link(n) : group(n, i))).join('')}</ul></nav>`;
     wireNav(nav);
-    renderProfile(); mePromise.then((m) => { if (m.user && !user) user = m.user; renderProfile(); });
-    syncDown();
+    renderProfile();
     const bar = $('#topbar');
     if (bar) bar.setAttribute('role', 'region'), bar.setAttribute('aria-label', 'Page tools'); // a landmark, so the breadcrumb is not loose content
     if (bar) bar.innerHTML = `<span class="crumb">Orbit / <b>${esc(document.title.split('·')[0].trim())}</b></span>`;
     // Guests can use every page. Only a gentle, optional hint is shown on pages that personalise.
     const head = $('.page-head');
-    if (head && !state.onboarded && !GUEST_SKIP.includes(page)) head.insertAdjacentHTML('afterend', '<div class="notice guest-note">You are exploring as a guest, so results use neutral defaults. <a href="onboarding.html">Personalise in 2 minutes</a> or <a href="login.html">sign in</a> to save your progress. Both are optional.</div>');
+    if (head && !state.onboarded && !GUEST_SKIP.includes(page)) head.insertAdjacentHTML('afterend', '<div class="notice guest-note">You are exploring as a guest, so results use neutral defaults. <a href="onboarding.html">Personalise in 2 minutes</a>. It is optional.</div>');
   }
 
   let statusP;
@@ -202,7 +129,7 @@
 
   // Ask for coaching. Returns { source: 'ai'|'demo', result, note? }. Never throws.
   async function coach(task, question) {
-    const s = await status(); await mePromise;
+    const s = await status();
     if (s.ai) {
       try {
         const r = await fetch('/api/coach', { method: 'POST', headers: H, body: JSON.stringify(E.makeCoachPayload(state, task, question)) });
@@ -220,7 +147,7 @@
     const question = history.length ? history[history.length - 1].content : '';
     const withFiles = files && files.length;
     const demo = (note) => Object.assign({ source: 'demo', note: withFiles ? 'I can only read files when the AI is on.' + (note ? ' ' + note : '') : note }, E.buddyReply(state, question));
-    const s = await status(); await mePromise;
+    const s = await status();
     if (!s.ai) return demo('');
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: H, body: JSON.stringify({ messages: history.slice(-10), context: E.makeCoachPayload(state, 'career_advice'), files: withFiles ? files : undefined }) });
@@ -303,10 +230,10 @@
     document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const it = items.find((o) => o.classList.contains('open')); if (it) { const had = it.contains(document.activeElement); set(it, false); if (had) it.querySelector(btnSel).focus(); } });
   }
   function wireNav(nav) { const ul = nav.querySelector('.dd'); glide(ul, '.dd-link, .dd-btn'); popovers(ul, '.dd-item', '.dd-btn', '.dd-panel'); }
-  g.Orbit = { mark: MARK, glide, popovers, readyCard, get state() { return state; }, get user() { return user; }, logout, ready: mePromise, save, reset, markActive, streak, esc, $, $$, toast, coach, buddy, coachHTML, wireCoach, bar, status };
+  g.Orbit = { mark: MARK, glide, popovers, readyCard, get state() { return state; }, save, reset, markActive, streak, esc, $, $$, toast, coach, buddy, coachHTML, wireCoach, bar, status };
   document.addEventListener('DOMContentLoaded', () => {
     renderShell();
-    if (document.body.dataset.page !== 'login') { const sc = document.createElement('script'); sc.src = 'js/buddy.js'; sc.defer = true; document.body.appendChild(sc); } // cat helper, loaded after the shell (not on the sign-in page)
+    { const sc = document.createElement('script'); sc.src = 'js/buddy.js'; sc.defer = true; document.body.appendChild(sc); } // cat helper, loaded after the shell (not on the sign-in page)
     const sk = document.createElement('script'); sk.src = 'js/sky.js'; sk.defer = true; document.body.appendChild(sk); // night-sky background
   });
 })(window);

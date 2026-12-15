@@ -1,5 +1,5 @@
 // Portfolio: finished roadmap projects, each with an optional https link and a short reflection. Nothing is published anywhere;
-// links and notes are saved with the rest of the progress (this browser, plus the account when signed in).
+// links and notes are saved with the rest of the progress (this browser).
 (function () {
   const { esc, $, $$ } = Orbit, D = OrbitData, E = OrbitEngine, I = OrbitIcons;
   const MAX_URL = 200, MAX_NOTE = 300;

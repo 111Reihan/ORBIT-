@@ -20,7 +20,7 @@
     const stage = root.querySelector('.orbit-stage'); if (!stage) return;
     const items = [...stage.querySelectorAll('.tile')], btns = items.map((li) => li.querySelector('.tile-btn')), n = items.length;
     const track = stage.querySelector('.orbit-track'), core = stage.querySelector('.orbit-core');
-    const scrolls = !stage.classList.contains('lock'); // signed-in dashboard lives below, so the page may scroll
+    const scrolls = !stage.classList.contains('lock'); // home dashboard lives below, so the page may scroll
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (d) => d - TAU * Math.round(d / TAU);
     let W = 0, H = 0, tw = 88, ang = 0, vel = 0, goal = null, spread = reduce ? 1 : 0, raf = 0, last = 0, drag = null, started = false, armedAt = 0;

@@ -63,12 +63,12 @@ try {
   assert.equal((await get(3201, '/api/coach', { method: 'POST', headers: H, body: '{}' })).status, 200);
   assert.equal((await get(3201, '/api/coach', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 403);
   assert.equal(upstreamCalls, 1, 'only the one well-formed guest request reached the upstream API');
-  // unauthenticated data and account routes
-  for (const [m, u] of [['GET', '/api/data'], ['PUT', '/api/data'], ['DELETE', '/api/me'], ['GET', '/api/auth/sessions']]) assert.equal((await get(3201, u, { method: m, headers: H, body: m === 'PUT' ? '{}' : undefined })).status, 401, m + ' ' + u);
+  // there are no accounts: the old account routes do not exist
+  for (const [m, u] of [['GET', '/api/data'], ['PUT', '/api/data'], ['GET', '/api/me'], ['POST', '/api/auth/login'], ['GET', '/api/auth/oauth/google/start']]) assert.equal((await get(3201, u, { method: m, headers: H, body: m === 'PUT' ? '{}' : undefined })).status, 404, m + ' ' + u);
   // error responses never carry stack traces or file paths
-  for (const [u, o] of [['/api/auth/login', { method: 'POST', headers: H, body: '{bad' }], ['/%E0%A4%A', {}], ['/api/auth/verify', { method: 'POST', headers: H, body: '[]' }]]) { const t = await (await get(3201, u, o)).text(); assert.ok(!/\bat .*\.js|node_modules|\/home\//.test(t), u + ' leaked internals'); }
-  // malformed cookie must not crash anything
-  assert.equal((await get(3201, '/api/me', { headers: { cookie: 'orbit_sid=%E0%A4%A; x' } })).status, 200);
+  for (const [u, o] of [['/api/coach', { method: 'POST', headers: H, body: '{bad' }], ['/%E0%A4%A', {}], ['/api/chat', { method: 'POST', headers: H, body: '[]' }]]) { const t = await (await get(3201, u, o)).text(); assert.ok(!/\bat .*\.js|node_modules|\/home\//.test(t), u + ' leaked internals'); }
+  // a malformed cookie must not crash anything
+  assert.equal((await get(3201, '/index.html', { headers: { cookie: 'x=%E0%A4%A; y' } })).status, 200);
   upstream.close(); await new Promise((res) => setTimeout(res, 100));
   console.log('security tests passed');
 } finally {
