@@ -1,0 +1,51 @@
+/* Orbit look for the n8n chat widget: night-sky panel, purple bubbles, the kitten on the toggle. Loaded after the widget's own CSS. */
+:root {
+  --chat--color-primary: #5b4bd6;
+  --chat--color-primary-shade-50: #4a3cc0;
+  --chat--color-primary-shade-100: #3c30a0;
+  --chat--color-secondary: #a99dff;
+  --chat--color-white: #eeeaff;
+  --chat--color-light: #0e0d32;
+  --chat--color-light-shade-50: #26225a;
+  --chat--color-light-shade-100: #3a3487;
+  --chat--color-medium: #3a3487;
+  --chat--color-dark: #eeeaff;
+  --chat--color-disabled: #a9a5d6;
+  --chat--color-typing: #a9a5d6;
+  --chat--border-radius: 14px;
+  --chat--window--width: 380px;
+  --chat--window--height: 600px;
+  --chat--header--background: #0e0d32;
+  --chat--header--color: #eeeaff;
+  --chat--header--border-bottom: 1px solid #26225a;
+  --chat--body--background: #0b0a2a;
+  --chat--footer--background: #0e0d32;
+  --chat--footer--color: #eeeaff;
+  --chat--message--bot--background: #1c1850;
+  --chat--message--bot--color: #eeeaff;
+  --chat--message--bot--border: none;
+  --chat--message--user--background: #5b4bd6;
+  --chat--message--user--color: #fff;
+  --chat--message--user--border: none;
+  --chat--textarea--height: 48px;
+  --chat--input--container--background: #0e0d32;
+  --chat--input--container--border: 1px solid #26225a;
+  --chat--input--container--border-radius: 14px;
+  --chat--footer--border-top: 1px solid #26225a;
+  --chat--input--background: #0e0d32;
+  --chat--input--text-color: #eeeaff;
+  --chat--input--border: 1px solid #26225a;
+  --chat--input--send--button--background: #5b4bd6;
+  --chat--input--send--button--color: #fff;
+  --chat--input--send--button--background-hover: #7060ea;
+  --chat--toggle--size: 60px;
+  --chat--toggle--background: #0e0d32;
+  --chat--toggle--hover--background: #1c1850;
+  --chat--toggle--active--background: #1c1850;
+  --chat--toggle--color: #eeeaff;
+}
+.chat-window { border: 1px solid #a99dff3d; box-shadow: -12px 0 40px #0006; font-family: inherit; }
+.chat-window-wrapper .chat-window-toggle { border: 2px solid #a99dff; box-shadow: 0 6px 20px #0006; background: #0e0d32 url('../img/buddy.jpg') center / cover no-repeat; }
+.chat-window-wrapper .chat-window-toggle:hover, .chat-window-wrapper .chat-window-toggle:active { background: #0e0d32 url('../img/buddy.jpg') center / cover no-repeat; }
+.chat-window-wrapper .chat-window-toggle > * { opacity: 0; }
+.chat-message { font-size: 14px; line-height: 1.5; }
