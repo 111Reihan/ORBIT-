@@ -12,6 +12,8 @@ def watch(pg):
     def on_console(m):
         if m.type != 'error': return
         t = m.text
+        # Firefox logs the widget's navigation-cancelled fetch as an unreadable object
+        if 'JSHandle' in t and '@n8n/chat/' in str(m.location.get('url')): return
         if 'JSHandle' in t:  # Firefox gives objects as handles; read their message instead
             try: t = ' '.join(str(a.evaluate('e => (e && e.message) || String(e)')) for a in m.args)
             except Exception: pass
