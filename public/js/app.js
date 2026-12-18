@@ -25,6 +25,8 @@
     return state;
   }
   function reset() { state = defaults(); try { localStorage.removeItem(KEY); } catch (e) { mem = null; } }
+  const H = { 'Content-Type': 'application/json', 'X-Orbit': '1' }; // headers for the same-origin API calls
+
   const today = () => new Date().toISOString().slice(0, 10);
   function markActive() { save((s) => { s.activity[today()] = (Number(s.activity[today()]) || 0) + 1; }); }
   function streak() {
