@@ -26,7 +26,6 @@ Infriqa Hackathon 2026 submission
 8. [Run locally](#run-locally)
 9. [Deploy](#deploy)
 10. [Tests and CI](#tests-and-ci)
-11. [Hackathon provenance](#hackathon-provenance)
 
 ---
 
@@ -102,15 +101,3 @@ flowchart LR
 | CI on the latest commit | unit, Chromium, Firefox and WebKit all pass |
 
 GitHub Actions runs the unit tests and the browser tests in Chromium, Firefox and WebKit on every push and pull request.
-
-## Hackathon provenance
-
-Orbit existed before the Infriqa challenge ([original project](https://github.com/111Reihan/Orbit)). This repository is the hackathon working copy and keeps the original product and its tests.
-
-**Work done during the event:**
-
-- A scroll-driven opening that merges into the app, a new orbit logo, and a logo ring that spins on scroll.
-- A top-right profile menu, a cleaner top bar, and one consistent dark look across all pages.
-- Hardened tests and CI across three browsers, accessibility fixes, and the production deployment.
-
-The git history shows the dates of each change.
