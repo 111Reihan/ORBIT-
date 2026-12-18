@@ -28,6 +28,10 @@
   --chat--message--user--color: #fff;
   --chat--message--user--border: none;
   --chat--textarea--height: 48px;
+  --chat--input--container--background: #0e0d32;
+  --chat--input--container--border: 1px solid #26225a;
+  --chat--input--container--border-radius: 14px;
+  --chat--footer--border-top: 1px solid #26225a;
   --chat--input--background: #0e0d32;
   --chat--input--text-color: #eeeaff;
   --chat--input--border: 1px solid #26225a;
@@ -41,7 +45,7 @@
   --chat--toggle--color: #eeeaff;
 }
 .chat-window { border: 1px solid #a99dff3d; box-shadow: -12px 0 40px #0006; font-family: inherit; }
-.chat-window-toggle { border: 2px solid #a99dff; box-shadow: 0 6px 20px #0006; background: #0e0d32 url('../img/buddy.jpg') center / cover no-repeat; }
-.chat-window-toggle > * { opacity: 0; }
-.chat-window-toggle:hover { transform: scale(1.06); }
+.chat-window-wrapper .chat-window-toggle { border: 2px solid #a99dff; box-shadow: 0 6px 20px #0006; background: #0e0d32 url('../img/buddy.jpg') center / cover no-repeat; }
+.chat-window-wrapper .chat-window-toggle:hover, .chat-window-wrapper .chat-window-toggle:active { background: #0e0d32 url('../img/buddy.jpg') center / cover no-repeat; }
+.chat-window-wrapper .chat-window-toggle > * { opacity: 0; }
 .chat-message { font-size: 14px; line-height: 1.5; }
