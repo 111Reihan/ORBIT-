@@ -1,6 +1,5 @@
-// Starts the server (plus a fake AI upstream) and checks security-relevant behaviour of every page and route.
+// Starts the server and checks security-relevant behaviour of every page and route.
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -10,13 +9,6 @@ import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KEY = 'test-key-not-a-real-secret-12345';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-sec-'));
-let upstreamCalls = 0;
-const upstream = http.createServer((q, r) => { q.resume(); q.on('end', () => {
-  upstreamCalls++;
-  r.writeHead(200, { 'content-type': 'application/json' });
-  r.end(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ headline: '<img src=x onerror=alert(1)>', explanations: [], next_steps: [], watch_outs: [] }) }] }, finishReason: 'STOP' }] }));
-}); }).listen(4020);
-
 function start(env, port) {
   return new Promise((resolve) => {
     const p = spawn('node', ['server.js'], { cwd: root, env: { ...process.env, NODE_ENV: 'test', PORT: port, ORBIT_DATA_KEY: 'a'.repeat(64), ORBIT_DB_FILE: path.join(tmp, port + '.db'), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -25,8 +17,8 @@ function start(env, port) {
 }
 const get = (port, url, opt = {}) => fetch(`http://localhost:${port}${url}`, opt);
 
-const noKey = await start({ GEMINI_API_KEY: '', GOOGLE_API_KEY: '' }, 3200);
-const withKey = await start({ GEMINI_API_KEY: KEY, GEMINI_BASE_URL: 'http://localhost:4020' }, 3201);
+const noKey = await start({}, 3200);
+const withKey = await start({}, 3201);
 try {
   const pages = fs.readdirSync(path.join(root, 'public')).filter((f) => f.endsWith('.html'));
   assert.ok(pages.length >= 10);
@@ -52,24 +44,16 @@ try {
     for (const f of ['js/app.js', 'js/engine.js', 'js/data.js', 'css/app.css']) assert.ok(!(await (await get(port, '/' + f)).text()).includes(KEY));
     assert.equal((await get(port, '/index.html', { method: 'POST' })).status, 405);
     assert.equal((await get(port, '/api/nope')).status, 404);
-    assert.equal((await get(port, '/api/coach')).status, 405);
   }
-  // no key: AI disabled, status never reveals key
-  let s = await (await get(3200, '/api/status')).json(); assert.equal(s.ai, false);
+  // there is no AI service and no server-side state: those routes do not exist
   const H = { 'content-type': 'application/json', 'x-orbit': '1' };
-  assert.equal((await get(3200, '/api/coach', { method: 'POST', headers: H, body: '{}' })).status, 503);
-  // key present: status does not reveal it; guests may use the AI within a small budget (full AI tests: ai.test.mjs)
-  const st = await (await get(3201, '/api/status')).text(); assert.ok(!st.includes(KEY)); assert.equal(JSON.parse(st).ai, true);
-  assert.equal((await get(3201, '/api/coach', { method: 'POST', headers: H, body: '{}' })).status, 200);
-  assert.equal((await get(3201, '/api/coach', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 403);
-  assert.equal(upstreamCalls, 1, 'only the one well-formed guest request reached the upstream API');
+  for (const [m, u] of [['GET', '/api/status'], ['POST', '/api/coach'], ['POST', '/api/chat'], ['POST', '/api/exam']]) assert.equal((await get(3201, u, { method: m, headers: H, body: m === 'POST' ? '{}' : undefined })).status, 404, m + ' ' + u);
   // there are no accounts: the old account routes do not exist
   for (const [m, u] of [['GET', '/api/data'], ['PUT', '/api/data'], ['GET', '/api/me'], ['POST', '/api/auth/login'], ['GET', '/api/auth/oauth/google/start']]) assert.equal((await get(3201, u, { method: m, headers: H, body: m === 'PUT' ? '{}' : undefined })).status, 404, m + ' ' + u);
   // error responses never carry stack traces or file paths
   for (const [u, o] of [['/api/coach', { method: 'POST', headers: H, body: '{bad' }], ['/%E0%A4%A', {}], ['/api/chat', { method: 'POST', headers: H, body: '[]' }]]) { const t = await (await get(3201, u, o)).text(); assert.ok(!/\bat .*\.js|node_modules|\/home\//.test(t), u + ' leaked internals'); }
   // a malformed cookie must not crash anything
   assert.equal((await get(3201, '/index.html', { headers: { cookie: 'x=%E0%A4%A; y' } })).status, 200);
-  upstream.close(); await new Promise((res) => setTimeout(res, 100));
   console.log('security tests passed');
 } finally {
   const stop = (child) => new Promise((resolve) => {
@@ -78,6 +62,5 @@ try {
     child.kill();
   });
   await Promise.all([stop(noKey.p), stop(withKey.p)]);
-  upstream.closeAllConnections?.(); upstream.close();
   fs.rmSync(tmp, { recursive: true, force: true });
 }

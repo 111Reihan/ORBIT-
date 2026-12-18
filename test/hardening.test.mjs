@@ -1,4 +1,4 @@
-// Hardening: https redirect behind a proxy, dev mode never listens publicly, security headers, minimal status.
+// Hardening: https redirect behind a proxy, dev mode never listens publicly, security headers, 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +18,6 @@ try {
   // ---- headers, status ----
   { const r = await fetch(base(3230) + '/index.html'); const csp = r.headers.get('content-security-policy');
     assert.ok(!/unsafe-inline|unsafe-eval/.test(csp), 'CSP has no unsafe-inline'); assert.match(csp, /object-src 'none'/);
-    assert.deepEqual(Object.keys(await (await fetch(base(3230) + '/api/status')).json()), ['ai'], 'status exposes no model name or setup hints');
     const pub = path.join(import.meta.dirname, '..', 'public');
     for (const f of fs.readdirSync(pub).filter((x) => x.endsWith('.html'))) assert.ok(!/ style="/.test(fs.readFileSync(path.join(pub, f), 'utf8')), f + ' has no inline style');
     assert.equal((await fetch(base(3230) + '/login.html')).status, 404, 'there is no login page'); }

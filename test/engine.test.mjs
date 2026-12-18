@@ -59,20 +59,4 @@ st.career = 'data-analyst'; assert.equal(E.progress(st, E.buildRoadmap(st)).task
 st.career = 'data-scientist';
 assert.match(E.pace(st, E.buildRoadmap(st)).text, /\w/);
 for (const t of ['career_advice', 'roadmap_review']) { const a = E.demoAdvice(st, t); assert.ok(a.headline && Array.isArray(a.next_steps)); }
-assert.deepEqual(Object.keys(E.makeCoachPayload(st, 'career_advice')).sort(), ['gaps', 'matches', 'profile', 'progress', 'question', 'selectedCareer', 'skills', 'task']);
-assert.equal(E.makeCoachPayload(st, 'career_advice').profile.name, '', 'name is not sent to the AI');
 console.log('engine tests passed');
-
-// buddy (demo mode): answers from the student's own data, never throws, always has text
-{
-  const st = base(); st.career = 'data-scientist'; st.assessed = true;
-  for (const q of ['', 'hello', 'What should I do next?', 'Which skills should I develop?', 'Which career fits me?', 'How is readiness calculated?', 'am I on track', 'how do exams work', 'tell me about the roadmap', 'portfolio?', 'is this ai', 'pineapple pizza', 'main again explain']) {
-    const a = E.buddyReply(st, q); assert.ok(typeof a.text === 'string' && a.text.length > 10, q); assert.ok(Array.isArray(a.chips), q);
-  }
-  assert.match(E.buddyReply(st, 'Which career fits me?').text, /\/100/);
-  assert.match(E.buddyReply(st, 'what should I do next').text, /milestone/);
-  assert.match(E.buddyReply(st, 'readiness score').text, /50%/);
-  assert.doesNotMatch(E.buddyReply(st, 'explain things again').text, /Orbit works without an account/, 'short words match whole words only');
-  const none = base(); assert.match(E.buddyReply(none, 'what should I do next').text, /Choose a career/);
-  assert.match(E.buddyReply(none, 'skills gap').text, /Choose a career/);
-}

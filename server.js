@@ -1,21 +1,15 @@
-// Orbit server: static files + a small, key-safe AI proxy.
-// Demo mode needs nothing. AI mode needs GEMINI_API_KEY (a free Google AI Studio key), read from the environment only, never sent to the browser.
+// Orbit server: static files and security headers. No accounts, no database, no AI service.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import * as db from './lib/db.js';
-import { limited, csrfOk, clientIp } from './lib/guard.js';
-import crypto from 'node:crypto';
-import { SECURE, IS_PROD, IS_TEST, LOCAL, HOST, isLoopback, BASE, TRUST_PROXY, AI_DAILY_TOTAL, AI_DAILY_GUEST, AI_PER_MIN_USER } from './lib/config.js';
-import { MODEL, hasKey, aiReady, coach, chat, genExam } from './lib/ai.js';
+import { SECURE, IS_PROD, IS_TEST, LOCAL, HOST, isLoopback, BASE, TRUST_PROXY } from './lib/config.js';
 if (IS_PROD && !SECURE && !LOCAL) { console.error('Refusing to start: BASE_URL must be https:// in production, otherwise cookies cannot be marked Secure.'); process.exit(1); }
 if (!IS_PROD && !IS_TEST && !isLoopback(HOST)) { console.error(`Refusing to start: BASE_URL is localhost (dev mode) but HOST=${HOST} is reachable from the network. Set BASE_URL to your public https URL, or NODE_ENV=production.`); process.exit(1); }
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const PORT = Number(process.env.PORT) || 3000;
-const MAX_BODY = 60 * 1024, CHAT_BODY = 2_700_000; // chat may carry a few attached files
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -39,19 +33,6 @@ function send(res, status, body, headers = {}) {
   res.end(body);
 }
 const json = (res, status, obj) => send(res, status, JSON.stringify(obj), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-function readBody(req, max = MAX_BODY) {
-  return new Promise((resolve, reject) => {
-    let size = 0, over = false; const chunks = [];
-    req.on('data', (c) => {
-      if (over) return;
-      size += c.length;
-      if (size > max) { over = true; reject(Object.assign(new Error('Request too large'), { status: 413 })); } else chunks.push(c);
-    });
-    req.on('end', () => { if (!over) resolve(Buffer.concat(chunks).toString('utf8')); });
-    req.on('error', reject);
-  });
-}
-
 const cache = new Map(); // file -> { mtime, raw, gz, type, etag }
 function serveStatic(req, res, pathname) {
   let rel;
@@ -96,38 +77,6 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(308, { ...SECURITY, Location: BASE + req.url }); return res.end();
     }
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname === '/api/status' && req.method === 'GET') { // public and minimal: no model name, no setup hints
-      return json(res, 200, { ai: await aiReady() });
-    }
-    if (url.pathname === '/api/exam' || url.pathname === '/api/coach' || url.pathname === '/api/chat') {
-      const isExam = url.pathname === '/api/exam', isChat = url.pathname === '/api/chat';
-      if (req.method !== 'POST') return json(res, 405, { error: 'Use POST' });
-      if (!csrfOk(req)) return json(res, 403, { error: 'Forbidden' });
-      if (!(await aiReady())) return json(res, 503, { error: 'AI is not configured on this server.' + (isExam ? '' : ' Using demo mode.') });
-      // AI has a cost, so every caller shares a small daily budget per network address (stored as a hash).
-      const who = { id: 'g' + crypto.createHash('sha256').update(clientIp(req)).digest('hex').slice(0, 24), daily: AI_DAILY_GUEST };
-      if (limited('ai:' + who.id, AI_PER_MIN_USER)) return json(res, 429, { error: 'Too many requests. Try again in a minute.' });
-      if (!db.spend('ai:user:' + who.id, who.daily)) return json(res, 429, { error: `Daily AI limit reached for this network. Try again tomorrow.` });
-      if (!db.spend('ai:all', AI_DAILY_TOTAL)) { db.refund('ai:user:' + who.id); return json(res, 429, { error: 'The server has reached its daily AI limit. Try again tomorrow.' }); }
-      const giveBack = () => { db.refund('ai:user:' + who.id); db.refund('ai:all'); };
-      let body;
-      try { body = JSON.parse(await readBody(req, isChat ? CHAT_BODY : MAX_BODY) || '{}'); } catch (e) {
-        giveBack();
-        if (e.status === 413) { res.setHeader('Connection', 'close'); res.on('finish', () => req.destroy()); }
-        return json(res, e.status || 400, { error: e.status === 413 ? 'Request too large' : 'Invalid JSON' });
-      }
-      try {
-        if (isChat) return json(res, 200, { source: 'ai', model: MODEL, reply: await chat(body) });
-        return isExam ? json(res, 200, { source: 'ai', model: MODEL, questions: await genExam(body) })
-          : json(res, 200, { source: 'ai', model: MODEL, result: await coach(body) });
-      } catch (e) {
-        giveBack(); console.error('AI error:', e.status || '', e.message);
-        if (e.status === 400 && isExam) return json(res, 400, { error: 'Pick at least one valid skill.' });
-        if (e.status === 429) return json(res, 429, { error: 'The free AI quota is busy right now. Try again in a minute.' });
-        if (e.status === 400 && isChat) return json(res, 400, { error: e.expose ? e.message : 'Type a question first.' });
-        return json(res, e.status === 422 ? 422 : 502, { error: isExam ? 'The AI could not write questions right now. The built-in question bank still works.' : 'The AI service could not complete this request. Demo mode will be used instead.' });
-      }
-    }
     if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     serveStatic(req, res, url.pathname);
@@ -142,5 +91,4 @@ server.headersTimeout = 10_000;
 process.on('unhandledRejection', (e) => console.error('unhandledRejection:', e && e.message));
 server.listen(PORT, HOST, () => {
   console.log(`Orbit running at http://localhost:${PORT}`);
-  console.log(hasKey() ? `AI mode: key found, model ${MODEL}` : 'Demo mode: set GEMINI_API_KEY (free at aistudio.google.com) to enable AI');
 });

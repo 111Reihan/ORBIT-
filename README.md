@@ -47,7 +47,7 @@ Option B (YouTube/Drive): replace the placeholder with
 |---|---|
 | 1. The problem and the idea | 0:30 |
 | 2. Architecture and design choices | 1:00 |
-| 3. Live demo: explore, assess, plan, exam, AI study buddy | 2:00 |
+| 3. Live demo: explore, assess, plan, exam, track | 2:00 |
 | 4. Operate: deployment, health checks, limits, CI | 1:00 |
 
 ---
@@ -66,26 +66,24 @@ Orbit turns "what should I become?" into a plan a student can follow.
 | **Assess** | Skills can be rated honestly or checked with a short quiz. |
 | **Plan** | Gaps for the chosen career become a roadmap of milestones and projects. |
 | **Test and track** | Exams built from the student's goal and gaps, streaks and charts, and a printable portfolio. |
-| **Ask** | A docked AI study buddy answers doubts. It accepts photos, PDFs, text files, pasted images and voice input. |
 
-Orbit needs no account. Progress stays in the student's browser, and the AI study buddy is open to everyone with a small daily limit per network address.
+Orbit needs no account and no API key. Progress stays in the student's browser.
 
-**Why it works for judges and students alike:** the career engine is deterministic and explainable, so it runs and can be tested with no AI key. Gemini is added where language understanding helps: study doubts and coaching.
+**Why it works for judges and students alike:** the career engine is deterministic and explainable, so every score shows its reasons and the whole app can be run and tested offline.
 
 ## Screens
 
 <table>
   <tr>
     <td><img src="docs/screens/careers.png" alt="Career paths ranked by fit"><br><sub><b>Explore:</b> careers ranked by fit, with filters.</sub></td>
-    <td><img src="docs/screens/ai-buddy.png" alt="AI study buddy docked at one fifth of the screen"><br><sub><b>Ask:</b> the study buddy docks at one fifth of the screen (shown in demo mode, without a key).</sub></td>
-  </tr>
-  <tr>
     <td><img src="docs/screens/skill-gaps.png" alt="Skills to develop for a chosen career"><br><sub><b>Plan:</b> skills to develop for the chosen career.</sub></td>
-    <td><img src="docs/screens/roadmap.png" alt="Learning roadmap with milestones"><br><sub><b>Plan:</b> a roadmap of milestones and projects.</sub></td>
   </tr>
   <tr>
+    <td><img src="docs/screens/roadmap.png" alt="Learning roadmap with milestones"><br><sub><b>Plan:</b> a roadmap of milestones and projects.</sub></td>
     <td><img src="docs/screens/exams.png" alt="Exam setup built from the student's goal"><br><sub><b>Test:</b> exams built from the goal and gaps.</sub></td>
-    <td><img src="docs/screens/progress.png" alt="Progress and goals with streaks and charts"><br><sub><b>Track:</b> streaks, charts and goals.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screens/progress.png" alt="Progress and goals with streaks and charts"><br><sub><b>Track:</b> streaks, charts and goals.</sub></td>
   </tr>
 </table>
 
@@ -93,30 +91,24 @@ Orbit needs no account. Progress stays in the student's browser, and the AI stud
 
 ```mermaid
 flowchart LR
-  B["Browser<br/>static HTML, CSS and JS, no framework"] -->|same-origin API| S["Node.js server"]
-  B --> E["Rule-based career engine<br/>guest progress in localStorage"]
-  S --> D[("SQLite<br/>daily AI usage counters only")]
-  S --> L["Limits: per client,<br/>daily AI budgets"]
-  S -->|"key stays on the server"| G["Google Gemini API"]
-  S --> H["/healthz and /api/status"]
+  B["Browser<br/>static HTML, CSS and JS, no framework"] -->|same-origin requests| S["Node.js server<br/>static files and security headers"]
+  B --> E["Rule-based career engine<br/>progress in localStorage"]
+  S --> H["/healthz"]
 ```
 
 | Layer | Details |
 |---|---|
-| Frontend | Plain JavaScript modules and CSS. Strict Content Security Policy (no inline script or style). A scroll-driven opening that blends into the app, a logo ring that spins on scroll, a docked chat panel, and a responsive layout checked at 390 px. |
-| Backend | `server.js` and `lib/`: static files, AI proxy, usage counters and rate limits. No web framework, and Gemini is called with `fetch` and no SDK, so the dependency list stays short. |
-| AI | `lib/ai.js` calls Gemini `generateContent` with structured output for coaching and exams. Inputs are bounded: up to 3 files, 2000 characters per turn, and capped upload sizes. Rate limit and blocked-content replies are turned into plain messages. |
+| Frontend | Plain JavaScript modules and CSS. Strict Content Security Policy (no inline script or style). A scroll-driven opening that blends into the app, a logo ring that spins on scroll, and a responsive layout checked at 390 px. |
+| Backend | `server.js` and `lib/`: static files and security headers. No web framework, no database and no runtime dependencies. |
 | Data | No accounts and no personal data on the server. Profile and progress live in the browser (`localStorage`). |
-
-The AI study buddy is a single assistant, not a multi-agent system.
 
 ## How this maps to Design, Build, Operate
 
 | Pillar | Where to look in this repo |
 |---|---|
-| **Design** | The architecture above. The explainable scoring engine and its tests (`lib/`, `test/`). The security model: CSP, bounded AI inputs, key kept server-side, no stored personal data. |
-| **Build** | A working Node 22 app with 15 pages. Gemini integration with structured output and file upload. CI on every push: unit and security tests, plus browser tests in Chromium, Firefox and WebKit, including automated accessibility checks. |
-| **Operate** | `GET /healthz` liveness probe and `GET /api/status` readiness flags. Rate limits and per-address and server-wide daily AI budgets. A production safety check at startup. See [Operational evidence](#operational-evidence). |
+| **Design** | The architecture above. The explainable scoring engine and its tests (`lib/`, `test/`). The security model: CSP, no stored personal data, no secrets. |
+| **Build** | A working Node 22 app with 15 pages. CI on every push: engine and security tests, plus browser tests in Chromium, Firefox and WebKit, including automated accessibility checks. |
+| **Operate** | `GET /healthz` liveness probe. A production safety check at startup. See [Operational evidence](#operational-evidence). |
 
 ## Operational evidence
 
@@ -131,29 +123,19 @@ The AI study buddy is a single assistant, not a multi-agent system.
 | `npm audit` on production dependencies | 0 vulnerabilities |
 | CI on the latest commit | unit, Chromium, Firefox and WebKit all pass |
 
-**Controls built in for running it:**
-
-| Control | Setting |
-|---|---|
-| AI calls per client per minute | 6 (`ORBIT_AI_USER_PER_MIN`) |
-| AI calls per network address per day | 30 (`ORBIT_AI_GUEST_DAILY`) |
-| AI calls for the whole server per day | 300 (`ORBIT_AI_DAILY_LIMIT`) |
-
-**To record from the live host before submitting** (take screenshots from the Render dashboard and Google AI Studio):
+**To record from the live host before submitting** (take screenshots from the Render dashboard):
 
 | Item | Where | Result |
 |---|---|---|
 | Deploy status and time | Render, Events | _to add_ |
 | Response time and error rate over the demo | Render, Metrics | _to add_ |
-| Gemini requests used | Google AI Studio, usage | _to add_ |
 | Cost | Free tier, so zero. State any paid plan used. | _to add_ |
 
 ## Security and privacy
 
 - No accounts, passwords or emails are collected. Progress stays in the browser.
 - Strict CSP, `nosniff`, no framing, and same-origin only requests.
-- The Gemini key is read from the server environment and sent only in a request header. It is never sent to the browser.
-- Free-tier Gemini requests may be used by Google to improve its products, so students should not share private data. The in-app Privacy page says this.
+- The server holds no keys and no user data.
 
 ## Run locally
 
@@ -164,17 +146,11 @@ npm install
 npm start
 ```
 
-Open `http://localhost:3000`. The app works with no secrets. For the AI study buddy, get a free key at https://aistudio.google.com/apikey and put it in a `.env` file next to `server.js`:
-
-```
-GEMINI_API_KEY=your-key
-```
-
-Git ignores `.env`. Never commit keys or put them in browser code.
+Open `http://localhost:3000`. The app needs no secrets and no API key.
 
 ## Deploy
 
-The live app runs the full Node server on Render. Free-plan limits: the site sleeps after about 15 minutes idle (the first visit then takes about 30 seconds), and the database is erased on each restart or redeploy. Use a persistent disk for real users.
+The live app runs the full Node server on Render. Free-plan limit: the site sleeps after about 15 minutes idle, so the first visit then takes about 30 seconds.
 
 Build command `npm ci`, start command `npm start`, health check path `/healthz`. Set these environment variables on the host and never commit them:
 
@@ -182,17 +158,15 @@ Build command `npm ci`, start command `npm start`, health check path `/healthz`.
 |---|---|
 | `NODE_ENV=production`, `NODE_VERSION=22`, `TRUST_PROXY=1` | Production mode behind the host's proxy |
 | `BASE_URL` | Public address, such as `https://infriqa-hackathon.onrender.com`. Must be https in production. |
-| `GEMINI_API_KEY` | Free key from Google AI Studio |
 
-`/healthz` shows that the process is up. `/api/status` shows whether AI is configured. A healthy process does not prove Gemini is working, so send a chat message after each deploy.
+`/healthz` shows that the process is up.
 
 ## Tests and CI
 
 ```sh
-npm test                 # unit, security, AI, hardening and engine tests
+npm test                 # engine, security and hardening tests
 npm run test:e2e         # browser tests with accessibility checks
 python3 tools/intro-check.py http://localhost:3000   # opening sequence; server must be running
-node --env-file=.env tools/check-ai.mjs              # one real Gemini call to confirm your key works
 ```
 
 GitHub Actions runs the unit tests and the browser tests in Chromium, Firefox and WebKit on every push and pull request.
@@ -205,8 +179,6 @@ Orbit existed before the Infriqa challenge ([original project](https://github.co
 
 - A scroll-driven opening that merges into the app, a new orbit logo, and a logo ring that spins on scroll.
 - A top-right profile menu, a cleaner top bar, and one consistent dark look across all pages.
-- A docked AI study buddy with file, photo, paste and voice input.
-- Moving the AI from a paid provider to the free Gemini API.
 - Hardened tests and CI across three browsers, accessibility fixes, and the production deployment.
 
 The git history shows the dates of each change.
