@@ -48,34 +48,6 @@ with sync_playwright() as p:
     ok(pg.locator('#list .card').count() == 15, '15 careers listed')
     ok(pg.locator('#list .logo, #list svg').count() > 10, 'career cards show logos')
     pg.locator('#list h2 a').first.click(); pg.wait_for_selector('#choose'); pg.click('#choose'); time.sleep(.3)
-    # buddy: cat helper, bottom right
-    pg.goto(BASE + '/careers.html'); pg.wait_for_selector('#bdCat')
-    box = pg.locator('#bdCat').bounding_box()
-    ok(box['x'] > 1280 - 140 and box['y'] > 900 - 140, 'cat sits in the bottom-right corner')
-    ok(pg.locator('#bdPanel').is_hidden(), 'chat is closed until the cat is clicked')
-    pg.click('#bdCat'); pg.wait_for_selector('#bdPanel:not([hidden])')
-    ok('Demo mode' in pg.inner_text('#bdMode'), 'chat says it is demo mode (rules, not AI)')
-    pg.fill('#bdInput', 'Which career fits me?'); pg.press('#bdInput', 'Enter'); pg.wait_for_selector('.bd-msg.bot .bd-src >> text=Rule-based')
-    ok('/100' in pg.inner_text('#bdLog'), 'chat answers from the student\'s own data and labels the answer')
-    pg.fill('#bdInput', '<img src=x onerror=alert(1)> what is my readiness score'); pg.press('#bdInput', 'Enter'); pg.wait_for_selector('text=Readiness combines')
-    ok(pg.locator('#bdLog img').count() == 0, 'chat shows typed text as text, never as HTML')
-    pg.goto(BASE + '/roadmap.html'); pg.wait_for_selector('#bdPanel:not([hidden])')
-    ok('Readiness combines' in pg.inner_text('#bdLog'), 'chat stays open with its history on the next page')
-    time.sleep(.6); pn = pg.locator('#bdPanel').bounding_box(); lay = pg.locator('.layout').bounding_box()
-    ok(lay['x'] + lay['width'] <= pn['x'] + 2 and pn['height'] >= 880 and pg.locator('#bdCat').is_hidden(), 'chat docks beside the page instead of covering it; the cat steps aside')
-    pg.set_input_files('#bdPick', files=[{'name': 'notes.txt', 'mimeType': 'text/plain', 'buffer': b'Big O notation'}]); pg.wait_for_selector('.bd-file >> text=notes.txt')
-    pg.set_input_files('#bdPick', files=[{'name': 'tool.exe', 'mimeType': 'application/octet-stream', 'buffer': b'MZ\x00\x01'}]); pg.wait_for_selector('#bdErr >> text=Unsupported file')
-    ok(pg.locator('.bd-file').count() == 1, 'text file attaches; unsupported file is refused with a short message')
-    pg.click('#bdSend'); pg.wait_for_selector('.bd-note >> text=only read files when the AI is on'); ok(pg.locator('.bd-att li >> text=notes.txt').count() == 1 and pg.locator('.bd-file').count() == 0, 'sent file shows as a chip and the tray empties (demo mode says files need the AI)')
-    pg.click('#bdClose'); pg.wait_for_selector('#bdCat', state='visible'); pg.wait_for_function("!document.body.classList.contains('bd-docked')"); ok(True, 'closing the chat gives the page its space back')
-    cb = pg.locator('#bdCat').bounding_box(); pg.mouse.move(cb['x'] + 30, cb['y'] + 30); pg.mouse.down(); pg.mouse.move(cb['x'] - 300, cb['y'] - 200, steps=8); pg.mouse.up()
-    time.sleep(.3); nb = pg.locator('#bdCat').bounding_box() # let the drag-scale transition finish
-    ok(nb['x'] < cb['x'] - 250 and pg.locator('#bdPanel').is_hidden(), 'student can drag the cat (a drag does not open the chat)')
-    pg.goto(BASE + '/progress.html'); pg.wait_for_selector('#bdCat')
-    ok(abs(pg.locator('#bdCat').bounding_box()['x'] - nb['x']) < 3, 'cat position is remembered on the next page')
-    pg.focus('#bdCat'); before = pg.locator('#bdCat').bounding_box()['x']; pg.keyboard.press('ArrowRight'); time.sleep(.1)
-    ok(pg.locator('#bdCat').bounding_box()['x'] > before, 'arrow keys move the cat')
-    pg.evaluate("localStorage.removeItem('orbit.buddy'); sessionStorage.clear()")
     # exam, gaps scope
     pg.goto(BASE + '/exam.html'); pg.wait_for_selector('#setup')
     ok(pg.locator('input[name=scope]').count() >= 4, 'exam offers scopes tied to the chosen career')
@@ -114,7 +86,7 @@ with sync_playwright() as p:
             for n in PAGES:
                 pg4.goto(f'{BASE}/{n}.html'); pg4.wait_for_selector('h1' if n == 'demo' else '#view h1, #view h2, .page-head h1, .split h1')
                 pg4.evaluate("t => { document.documentElement.dataset.theme = t }", theme); time.sleep(1.2)  # let entrance animations finish
-                pg4.evaluate("() => { const p = document.getElementById('bdPanel'); if (p) { p.hidden = false; } }"); time.sleep(0.7); pg4.evaluate(axe); res = pg4.evaluate("axe.run({runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa']}).then(r => r.violations.map(v => v.id + ' x' + v.nodes.length + ' ' + v.nodes[0].target.join(' ')))")
+                time.sleep(0.7); pg4.evaluate(axe); res = pg4.evaluate("axe.run({runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa']}).then(r => r.violations.map(v => v.id + ' x' + v.nodes.length + ' ' + v.nodes[0].target.join(' ')))")
                 ok(not res, f'axe ({theme}) {n}.html: ' + (str(res) if res else 'no WCAG A/AA violations'))
     b.close()
 bad = [e for e in errors if 'favicon' not in e and not e.startswith('HTTP 403 POST') and 'status of 403' not in e]  # 401 comes from the deliberate wrong-password check

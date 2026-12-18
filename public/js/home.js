@@ -77,7 +77,7 @@
     stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
     stage.addEventListener('lostpointercapture', () => { if (drag && drag.on) { vel = 0; drag = null; stage.classList.remove('dragging'); } });
     addEventListener('keydown', (e) => {
-      if (!live() || e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input,textarea,select,#buddy,#profile')) return;
+      if (!live() || e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input,textarea,select,#profile')) return;
       if (e.key === 'ArrowRight' || (!scrolls && e.key === 'ArrowDown')) spin(1.6);
       else if (e.key === 'ArrowLeft' || (!scrolls && e.key === 'ArrowUp')) spin(-1.6);
     });

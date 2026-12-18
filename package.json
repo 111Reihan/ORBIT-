@@ -1,7 +1,7 @@
 {
   "name": "orbit-career-platform",
   "version": "2.0.0",
-  "description": "Orbit: an AI-assisted career development platform for students (demo mode works without an API key).",
+  "description": "Orbit: a career development platform for students.",
   "type": "module",
   "private": true,
   "engines": {
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node --no-warnings --env-file-if-exists=.env server.js",
-    "test": "node --no-warnings test/engine.test.mjs && node --no-warnings test/unit.test.mjs && node --no-warnings test/security.test.mjs && node --no-warnings test/ai.test.mjs && node --no-warnings test/hardening.test.mjs",
+    "test": "node --no-warnings test/engine.test.mjs && node --no-warnings test/security.test.mjs && node --no-warnings test/hardening.test.mjs",
     "test:e2e": "node tools/run-e2e.mjs"
   },
   "devDependencies": {

@@ -37,16 +37,12 @@
         <div class="field"><label for="diff">3. Difficulty</label><select id="diff"><option value="auto">Adapt to my skill levels</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select></div>
         <div class="field"><label for="timed">4. Time limit</label><select id="timed"><option value="0">No time limit</option><option value="1">1 minute per question</option><option value="2">2 minutes per question</option></select></div>
       </div>
-      <fieldset class="field"><legend>5. Who writes the questions?</legend>
-        <label class="opt"><input type="radio" name="src" value="bank" checked><span><b>Built-in question bank</b><small class="muted"> Hand-written, always available.</small></span></label>
-        <label class="opt" id="aiOpt"><input type="radio" name="src" value="ai" disabled><span><b>AI-written questions</b><small class="muted" id="aiHint"> Checking AI status…</small></span></label></fieldset>
       <div id="preview" class="notice" aria-live="polite"></div>
       <div id="err" class="notice bad" role="alert" hidden></div>
       <button class="btn" type="submit">Start exam</button></form>
       <section class="card u-mt20"><h2>Past exams</h2>${history()}</section>`;
     const form = $('#setup');
-    Orbit.status().then((st) => { const r = $('input[name=src][value=ai]'); if (!r) return; const ok = st.ai; r.disabled = !ok; $('#aiHint').textContent = ok ? ' Written by Gemini for your levels, then graded by Orbit. May contain mistakes.' : ' Turn on AI mode by adding an API key on the server. Not available right now.'; });
-    const current = () => ({ scope: $('input[name=scope]:checked', form).value, picked: $$('input[name=pick]:checked', form).map((i) => i.value), count: Number($('#count').value), difficulty: $('#diff').value, timed: Number($('#timed').value), src: $('input[name=src]:checked', form).value });
+    const current = () => ({ scope: $('input[name=scope]:checked', form).value, picked: $$('input[name=pick]:checked', form).map((i) => i.value), count: Number($('#count').value), difficulty: $('#diff').value, timed: Number($('#timed').value), src: 'bank' });
     const ids = (c) => E.examSkills(s, c.scope, c.picked);
     const paint = () => {
       const c = current(); $('#pickBox').hidden = c.scope !== 'pick';
@@ -75,16 +71,6 @@
     v.innerHTML = '<div class="card"><p class="muted">Building your exam…</p></div>';
     aiNote = '';
     qs = null;
-    if (cfg.src === 'ai') {
-      try {
-        const r = await fetch('/api/exam', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Orbit': '1' }, body: JSON.stringify({ count: cfg.count, skills: list.slice(0, 6).map((id) => ({ id, name: sk(id).name, level: s.skills[id] || 0 })) }) });
-        const j = await r.json();
-        if (r.ok && j.questions && j.questions.length) {
-          const sh = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
-          qs = j.questions.map((q) => { const ord = sh(q.o.map((_, k) => k)); return { skill: q.skill, src: 'ai', q: q.q, o: ord.map((k) => q.o[k]), a: ord.indexOf(q.a), d: q.d, why: q.why }; });
-        } else aiNote = (j && j.error) || 'AI questions were unavailable, so the built-in bank was used.';
-      } catch (e) { aiNote = 'Could not reach the AI service, so the built-in bank was used.'; }
-    }
     if (!qs) { cfg = Object.assign({}, cfg, { src: 'bank' }); qs = E.buildExam(s, { skills: list, count: cfg.count, difficulty: cfg.difficulty }); }
     if (!qs.length) { v.innerHTML = '<div class="card empty"><h2>No questions available</h2><button class="btn" id="back" type="button">Back</button></div>'; $('#back').addEventListener('click', setup); return; }
     answers = new Array(qs.length).fill(null); idx = 0;

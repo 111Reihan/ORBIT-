@@ -145,73 +145,6 @@
     };
   }
 
-  // Buddy chat, demo mode: keyword rules over the student's own data. NOT AI-generated.
-  // Returns { text, chips } where chips are follow-up questions to offer.
-  function buddyReply(state, question) {
-    const q = String(question || '').toLowerCase();
-    const has = (...w) => w.some((x) => new RegExp(x.length <= 3 ? '\\b' + x + '\\b' : '\\b' + x.replace(/ /g, '\\s+')).test(q)); // short words match whole words only
-    const career = D.CAREERS.find((c) => c.id === state.career);
-    const road = career ? buildRoadmap(state) : null;
-    const hi = ['What should I do next?', 'Which career fits me?', 'Which skills should I develop?', 'How is readiness calculated?'];
-    if (!q.trim() || has('hello', 'hi', 'hey', 'help', 'what can you')) {
-      return { text: 'Meow! I can look at your own data in Orbit and answer questions about your career fit, skill gaps, roadmap, exams and readiness score. Pick a question below or type your own.', chips: hi };
-    }
-    if (has('next', 'start', 'begin', 'this week', 'today')) {
-      if (!career) return { text: 'Choose a career first, then I can show your next task. The Careers page ranks 15 careers for you.', chips: ['Which career fits me?'] };
-      const pr = progress(state, road), todo = pr.next ? pr.next.tasks.filter((t) => !state.done[t.id]).slice(0, 3) : [];
-      if (!todo.length) return { text: 'You have finished every task in this roadmap. Update your skill ratings, or pick a stretch career on the Progress page.', chips: ['Which skills should I develop?'] };
-      return { text: 'Your next milestone is "' + pr.next.title + '" (about ' + pr.next.hours + ' hours). Start with:\n' + todo.map((t) => '- ' + t.text).join('\n') + '\nTick tasks on the Roadmap page as you finish them.', chips: ['Am I on track?', 'How is readiness calculated?'] };
-    }
-    if (has('gap', 'develop', 'missing', 'skills do i need', 'what skills', 'improve', 'learn')) {
-      if (!career) return { text: 'Choose a career first. Then the Skills to develop page lists the gaps between your skills and what the role usually needs.', chips: ['Which career fits me?'] };
-      const gaps = skillGaps(career, state.skills).filter((x) => x.gap > 0).sort((a, b) => b.gap - a.gap).slice(0, 4);
-      if (!state.assessed) return { text: 'For ' + career.title + ' the key skills are listed on the Skills to develop page. Rate your skills on the Assessment page first so the gaps match you.', chips: hi };
-      if (!gaps.length) return { text: 'You meet every skill target for ' + career.title + '. Nice work. Try a harder exam or a bigger project next.', chips: [] };
-      return { text: 'For ' + career.title + ', your biggest gaps are:\n' + gaps.map((x) => '- ' + x.name + ': you are at ' + x.have + ' of ' + x.need).join('\n') + '\nThe Roadmap turns these into tasks and projects.', chips: ['What should I do next?'] };
-    }
-    if (has('career', 'fit', 'match', 'which job', 'suit', 'recommend')) {
-      const top = rankCareers(state).slice(0, 3);
-      return { text: 'Your top matches right now:\n' + top.map((t) => '- ' + t.title + ' (' + t.score + '/100): ' + (t.reasons[0] || 'based on your profile')).join('\n') + '\nScores combine your interests (45%), work style (25%) and skills (30%).', chips: ['Which skills should I develop?'] };
-    }
-    if (has('ready', 'readiness', 'score')) {
-      const r = career ? readiness(state, road) : null;
-      const base = 'Readiness combines skills (50%), roadmap progress (30%) and exam results (20%). Parts you have not measured yet are left out, not guessed.';
-      return { text: r && r.score !== null ? base + '\nYour score for ' + r.career + ' is ' + r.score + '/100 (' + r.label + ').' : base + '\nChoose a career and rate your skills to get your score.', chips: ['What should I do next?'] };
-    }
-    if (has('track', 'pace', 'behind', 'hours', 'weeks', 'deadline', 'time')) {
-      if (!road) return { text: 'Choose a career to get a roadmap and a pace check. You can set hours per week and your goal date on the Progress page.', chips: ['Which career fits me?'] };
-      return { text: progress(state, road).percent + '% of your roadmap is done. ' + pace(state, road).text, chips: ['What should I do next?'] };
-    }
-    if (has('exam', 'quiz', 'test')) {
-      return { text: 'The Exam page builds a quiz from your goal: the roadmap milestone you are on, your skill gaps, or the whole career. Each answer has an explanation, and you can accept a suggested rating change.', chips: ['Which skills should I develop?'] };
-    }
-    if (has('roadmap', 'plan', 'project', 'milestone')) {
-      return { text: 'The Roadmap has four phases: foundations, core skills, advanced, and a capstone project. It is sized to your weekly hours. Changing your career or hours never deletes finished tasks.', chips: ['What should I do next?'] };
-    }
-    if (has('portfolio')) return { text: 'The Portfolio page lists your finished project tasks. You can copy it as Markdown or print it.', chips: [] };
-    if (has('ai', 'claude', 'demo', 'save', 'privacy', 'data')) {
-      return { text: 'Orbit needs no account. Your progress is kept in your own browser. I answer with fixed rules in demo mode; when the server has an AI key, I am powered by Gemini instead.', chips: [] };
-    }
-    return { text: 'I am not sure about that one in demo mode. I can help with your career fit, skill gaps, next steps, roadmap pace, exams and readiness score. Try one of these.', chips: hi };
-  }
-
-  function makeCoachPayload(state, task, question) {
-    const ranked = rankCareers(state);
-    const career = D.CAREERS.find((c) => c.id === state.career);
-    const road = career ? buildRoadmap(state) : null;
-    const pr = road ? progress(state, road) : null;
-    return {
-      task, question: question || '',
-      profile: { name: '', study: state.profile.study, year: state.profile.year, interests: (state.profile.interests || []).map((k) => D.INTERESTS[k]), hours: state.profile.hours, weeks: state.profile.weeks, style: state.profile.style },
-      skills: state.assessed ? Object.entries(state.skills).filter(([, v]) => v > 0).map(([id, v]) => ({ skill: D.SKILLS[id].name, level: v })) : [],
-      matches: ranked.slice(0, 5).map((r) => ({ career: r.title, score: r.score, reasons: r.reasons })),
-      selectedCareer: career ? career.title : '',
-      gaps: career ? skillGaps(career, state.skills).filter((x) => x.gap > 0).map((x) => ({ skill: x.name, have: x.have, need: x.need })) : [],
-      progress: pr ? { percentDone: pr.percent, completedMilestones: pr.doneMilestones.map((m) => m.title), onTrack: pace(state, road).text } : {},
-    };
-  }
-
-
   // ---------- Exams (rule-based selection and grading from the hand-written question bank) ----------
   const BANK = () => g.OrbitBank || {};
   const hasBank = (id) => (BANK()[id] || []).length > 0;
@@ -352,5 +285,5 @@
       .map((t) => ({ key: t.id, text: t.text.replace(/^Project: /, '') }));
   }
 
-  g.OrbitEngine = { readiness, portfolio, upcomingProjects, scoreCareer, rankCareers, skillGaps, buildRoadmap, progress, pace, demoAdvice, buddyReply, makeCoachPayload, examSkills, buildExam, gradeExam, hasBank, activityStats, taskTimeline, phaseBreakdown, badges };
+  g.OrbitEngine = { readiness, portfolio, upcomingProjects, scoreCareer, rankCareers, skillGaps, buildRoadmap, progress, pace, demoAdvice, examSkills, buildExam, gradeExam, hasBank, activityStats, taskTimeline, phaseBreakdown, badges };
 })(typeof window !== 'undefined' ? window : globalThis);
