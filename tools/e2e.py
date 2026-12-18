@@ -9,11 +9,25 @@ def ok(c, m):
     print(('PASS ' if c else 'FAIL ') + m)
     if not c: fails += 1
 def watch(pg):
-    pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-    pg.on('pageerror', lambda e: errors.append(str(e)))
+    def on_console(m):
+        if m.type != 'error': return
+        t = m.text
+        # Firefox logs the widget's navigation-cancelled fetch as an unreadable object
+        if 'JSHandle' in t and '@n8n/chat/' in str(m.location.get('url')): return
+        if 'JSHandle' in t:  # Firefox gives objects as handles; read their message instead
+            try: t = ' '.join(str(a.evaluate('e => (e && e.message) || String(e)')) for a in m.args)
+            except Exception: pass
+            if 'JSHandle' in t:
+                try: t = 'console error object from ' + str(m.location.get('url')) + ' ' + ' '.join(a.json_value().__repr__() for a in m.args)
+                except Exception as ex: t = 'console error object from ' + str(m.location.get('url')) + ' (' + str(ex)[:80] + ')'
+        # a fetch cut short by moving to the next page (WebKit and Firefox word it differently)
+        if any(x in t for x in ('Load failed', 'NetworkError when attempting to fetch', 'cancelled', 'aborted')): return
+        errors.append(t)
+    pg.on('console', on_console)
+    pg.on('pageerror', lambda e: None if 'Load failed' in str(e) else errors.append(str(e)))  # WebKit's message for a fetch cut short by navigation
     pg.on('response', lambda r: errors.append(f'HTTP {r.status} {r.request.method} {r.url}') if r.status == 403 else None)
     # A request cut short because the test moved to another page (net::ERR_ABORTED) is not an app error.
-    pg.on('requestfailed', lambda r: None if ('ERR_ABORTED' in str(r.failure) or 'NS_BINDING_ABORTED' in str(r.failure)) else errors.append('reqfail ' + r.url + ' ' + str(r.failure)))
+    pg.on('requestfailed', lambda r: None if ('ERR_ABORTED' in str(r.failure) or 'NS_BINDING_ABORTED' in str(r.failure) or 'cancelled' in str(r.failure)) else errors.append('reqfail ' + r.url + ' ' + str(r.failure)))
 PAGES = ['index', 'onboarding', 'careers', 'assessment', 'exam', 'gaps', 'roadmap', 'progress', 'settings', 'portfolio', 'privacy', 'demo']
 with sync_playwright() as p:
     b = getattr(p, os.environ.get('BROWSER', 'chromium')).launch(); ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); watch(pg)
