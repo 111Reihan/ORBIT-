@@ -4,7 +4,7 @@
 
 ### Career guidance for students: find a career that fits, then follow a plan to reach it.
 
-**[Live app](https://infriqa-hackathon.onrender.com)** · **[Walkthrough video](#walkthrough-video)** · **[Architecture](#architecture)** · **[Run locally](#run-locally)**
+**[Live app](https://infriqa-hackathon.onrender.com)** · **[Architecture](#architecture)** · **[Run locally](#run-locally)**
 
 Infriqa Hackathon 2026 submission
 
@@ -16,33 +16,17 @@ Infriqa Hackathon 2026 submission
 
 ## Contents
 
-1. [Walkthrough video](#walkthrough-video)
-2. [The problem](#the-problem)
-3. [The solution](#the-solution)
-4. [Screens](#screens)
-5. [Architecture](#architecture)
-6. [How this maps to Design, Build, Operate](#how-this-maps-to-design-build-operate)
-7. [Operational evidence](#operational-evidence)
-8. [Security and privacy](#security-and-privacy)
-9. [Run locally](#run-locally)
-10. [Deploy](#deploy)
-11. [Tests and CI](#tests-and-ci)
-12. [Hackathon provenance](#hackathon-provenance)
-13. [Submission checklist](#submission-checklist)
-
----
-
-## Walkthrough video
-
-[![Watch the Orbit walkthrough (about 3 minutes, with voiceover)](docs/screens/video-poster.jpg)](https://github.com/111Reihan/Infriqa-hackathon/blob/main/docs/orbit-walkthrough.mp4)
-
-**[Watch the walkthrough](https://github.com/111Reihan/Infriqa-hackathon/blob/main/docs/orbit-walkthrough.mp4)** (about 3 minutes, with voiceover). It follows a student through Orbit: profile, ranked careers with reasons, skill gaps, a personal roadmap, exams, streaks and progress, the project portfolio, and the Orbit Buddy AI chatbot. The file is in the repo at `docs/orbit-walkthrough.mp4`.
-
----|---|
-| 1. The problem and the idea | 0:30 |
-| 2. Architecture and design choices | 1:00 |
-| 3. Live demo: explore, assess, plan, exam, track | 2:00 |
-| 4. Operate: deployment, health checks, limits, CI | 1:00 |
+1. [The problem](#the-problem)
+2. [The solution](#the-solution)
+3. [Screens](#screens)
+4. [Architecture](#architecture)
+5. [How this maps to Design, Build, Operate](#how-this-maps-to-design-build-operate)
+6. [Operational evidence](#operational-evidence)
+7. [Security and privacy](#security-and-privacy)
+8. [Run locally](#run-locally)
+9. [Deploy](#deploy)
+10. [Tests and CI](#tests-and-ci)
+11. [Hackathon provenance](#hackathon-provenance)
 
 ---
 
@@ -117,52 +101,6 @@ flowchart LR
 | `npm audit` on production dependencies | 0 vulnerabilities |
 | CI on the latest commit | unit, Chromium, Firefox and WebKit all pass |
 
-**To record from the live host before submitting** (take screenshots from the Render dashboard):
-
-| Item | Where | Result |
-|---|---|---|
-| Deploy status and time | Render, Events | _to add_ |
-| Response time and error rate over the demo | Render, Metrics | _to add_ |
-| Cost | Free tier, so zero. State any paid plan used. | _to add_ |
-
-## Security and privacy
-
-- No accounts, passwords or emails are collected. Progress stays in the browser.
-- Strict CSP, `nosniff`, no framing, and same-origin only requests.
-- The server holds no keys and no user data.
-
-## Run locally
-
-Requires Node.js 22.13 or newer.
-
-```sh
-npm install
-npm start
-```
-
-Open `http://localhost:3000`. The app needs no secrets and no API key.
-
-## Deploy
-
-The live app runs the full Node server on Render. Free-plan limit: the site sleeps after about 15 minutes idle, so the first visit then takes about 30 seconds.
-
-Build command `npm ci`, start command `npm start`, health check path `/healthz`. Set these environment variables on the host and never commit them:
-
-| Variable | Purpose |
-|---|---|
-| `NODE_ENV=production`, `NODE_VERSION=22`, `TRUST_PROXY=1` | Production mode behind the host's proxy |
-| `BASE_URL` | Public address, such as `https://infriqa-hackathon.onrender.com`. Must be https in production. |
-
-`/healthz` shows that the process is up.
-
-## Tests and CI
-
-```sh
-npm test                 # engine, security and hardening tests
-npm run test:e2e         # browser tests with accessibility checks
-python3 tools/intro-check.py http://localhost:3000   # opening sequence; server must be running
-```
-
 GitHub Actions runs the unit tests and the browser tests in Chromium, Firefox and WebKit on every push and pull request.
 
 ## Hackathon provenance
@@ -176,15 +114,3 @@ Orbit existed before the Infriqa challenge ([original project](https://github.co
 - Hardened tests and CI across three browsers, accessibility fixes, and the production deployment.
 
 The git history shows the dates of each change.
-
-## Submission checklist
-
-| Deliverable | Status |
-|---|---|
-| Problem and solution overview | Done, above |
-| System architecture diagram | Done, [above](#architecture) |
-| Working application | Done |
-| Live deployment URL | https://infriqa-hackathon.onrender.com |
-| Operational evidence | Partly done: add the live-host numbers in the table above |
-| Public source code | This repository |
-| Walkthrough video | [Watch it](#walkthrough-video), also at `docs/orbit-walkthrough.mp4` |
