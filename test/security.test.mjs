@@ -27,7 +27,7 @@ try {
       const r = await get(port, '/' + f); const body = await r.text();
       assert.ok(r.status === 200 || (f === '404.html' && r.status === 200), f + ' ' + r.status);
       const csp = r.headers.get('content-security-policy');
-      assert.match(csp, /default-src 'self'/); assert.match(csp, /script-src 'self'(;|$)/); assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /base-uri 'none'/);
+      assert.match(csp, /default-src 'self'/); assert.match(csp, /script-src 'self'( https:\/\/cdn\.jsdelivr\.net\/npm\/@n8n\/chat\/)?(;|$)/); assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /base-uri 'none'/);
       assert.equal(r.headers.get('x-content-type-options'), 'nosniff'); assert.equal(r.headers.get('x-frame-options'), 'DENY'); assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
       assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(body), f + ' has an inline script (blocked by CSP)');
       assert.ok(!/\son[a-z]+\s*=/i.test(body), f + ' has an inline event handler');
