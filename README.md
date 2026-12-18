@@ -34,14 +34,9 @@ Infriqa Hackathon 2026 submission
 
 ## Walkthrough video
 
-<!--
-TEAM: add the video here, then delete this comment.
-Option A (plays inside GitHub): edit this README on github.com, drag your .mp4 (under 100 MB) into the editor, and GitHub inserts a link that plays inline. Paste it on its own line below.
-Option B (YouTube/Drive): replace the placeholder with
-[![Orbit walkthrough](docs/screens/home.png)](PASTE-VIDEO-LINK-HERE)
--->
+[![Watch the Orbit walkthrough (about 3 minutes, with voiceover)](docs/screens/video-poster.jpg)](https://github.com/111Reihan/Infriqa-hackathon/blob/main/docs/orbit-walkthrough.mp4)
 
-> **Video coming here.** The walkthrough covers Design → Build → Operate: the idea and architecture, a live tour of the app, and the deployment with its health checks and limits.
+**[Watch the walkthrough](https://github.com/111Reihan/Infriqa-hackathon/blob/main/docs/orbit-walkthrough.mp4)** (about 3 minutes, with voiceover). It follows a student through Orbit: profile, ranked careers with reasons, skill gaps, a personal roadmap, exams, streaks and progress, the project portfolio, and the Orbit Buddy AI chatbot. The file is in the repo at `docs/orbit-walkthrough.mp4`.
 
 | Suggested chapters | Length |
 |---|---|
@@ -193,4 +188,4 @@ The git history shows the dates of each change.
 | Live deployment URL | https://infriqa-hackathon.onrender.com |
 | Operational evidence | Partly done: add the live-host numbers in the table above |
 | Public source code | This repository |
-| Walkthrough video | To add: see [Walkthrough video](#walkthrough-video) |
+| Walkthrough video | [Watch it](#walkthrough-video), also at `docs/orbit-walkthrough.mp4` |
