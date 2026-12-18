@@ -15,6 +15,9 @@ def watch(pg):
         if 'JSHandle' in t:  # Firefox gives objects as handles; read their message instead
             try: t = ' '.join(str(a.evaluate('e => (e && e.message) || String(e)')) for a in m.args)
             except Exception: pass
+            if 'JSHandle' in t:
+                try: t = 'console error object from ' + str(m.location.get('url')) + ' ' + ' '.join(a.json_value().__repr__() for a in m.args)
+                except Exception as ex: t = 'console error object from ' + str(m.location.get('url')) + ' (' + str(ex)[:80] + ')'
         # a fetch cut short by moving to the next page (WebKit and Firefox word it differently)
         if any(x in t for x in ('Load failed', 'NetworkError when attempting to fetch', 'cancelled', 'aborted')): return
         errors.append(t)
