@@ -9,7 +9,16 @@ def ok(c, m):
     print(('PASS ' if c else 'FAIL ') + m)
     if not c: fails += 1
 def watch(pg):
-    pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    def on_console(m):
+        if m.type != 'error': return
+        t = m.text
+        if 'JSHandle' in t:  # Firefox gives objects as handles; read their message instead
+            try: t = ' '.join(str(a.evaluate('e => (e && e.message) || String(e)')) for a in m.args)
+            except Exception: pass
+        # a fetch cut short by moving to the next page (WebKit and Firefox word it differently)
+        if any(x in t for x in ('Load failed', 'NetworkError when attempting to fetch', 'cancelled', 'aborted')): return
+        errors.append(t)
+    pg.on('console', on_console)
     pg.on('pageerror', lambda e: None if 'Load failed' in str(e) else errors.append(str(e)))  # WebKit's message for a fetch cut short by navigation
     pg.on('response', lambda r: errors.append(f'HTTP {r.status} {r.request.method} {r.url}') if r.status == 403 else None)
     # A request cut short because the test moved to another page (net::ERR_ABORTED) is not an app error.
