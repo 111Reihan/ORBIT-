@@ -10,6 +10,16 @@ Infriqa Hackathon 2026 submission
 
 </div>
 
+**In one line:** Orbit is for students who do not know what to study or become. Answer a few questions and it ranks 15 careers by fit, explains each score, finds your skill gaps and builds a roadmap. No sign-up, no data leaves your browser.
+
+**Try it in 2 minutes** at the [live app](https://infriqa-hackathon.onrender.com) (the free host can take about 30 seconds to wake up):
+
+1. Scroll or press Space to enter, then pick interests and work style in onboarding.
+2. Open **Careers** and read why the top match scored as it did.
+3. Pick a career, then open **Skill gaps** and **Roadmap** for your plan.
+4. Take an **Exam** built from your gaps, and check **Progress**.
+5. Ask the **Orbit Buddy** chat (bottom right) a career or study question.
+
 <p align="center"><img src="docs/screens/home.png" alt="Orbit home: a ring of technology logos that spin on scroll" width="860"></p>
 
 ---
@@ -46,7 +56,11 @@ Orbit turns "what should I become?" into a plan a student can follow.
 
 Orbit needs no account and no API key. Progress stays in the student's browser.
 
-**Why it works for judges and students alike:** the career engine is deterministic and explainable, so every score shows its reasons and the whole app can be run and tested offline.
+**Why it is explainable:** the career engine is deterministic, so the same answers always give the same ranking and every score shows its reasons. The whole app runs and is tested offline.
+
+**How scoring works:** each career has weighted interests, work-style traits and required skills (`public/js/data.js`). `public/js/engine.js` compares them with the student's answers and self-rated or quiz-checked skills, then returns a fit score, the reasons behind it, the missing skills and a milestone order for the roadmap.
+
+**Current limits:** progress lives only in one browser (no sync across devices). The 15 careers and the question bank are hand-written, so coverage is a starting set. The chat assistant is a separate n8n workflow and needs internet.
 
 ## Screens
 
@@ -98,7 +112,8 @@ flowchart LR
 | Slow main-thread tasks during first load | none |
 | Largest script, gzip | about 8 KB |
 | `npm audit` on production dependencies | 0 vulnerabilities |
-| CI on the latest commit | engine, security, and Chromium, Firefox and WebKit browser tests all pass |
+
+`npm test` (engine, security and hardening tests) passes, and the automated WCAG A/AA accessibility checks (axe) pass on every page in light and dark themes.
 
 GitHub Actions runs the unit tests and the browser tests in Chromium, Firefox and WebKit on every push and pull request.
 
