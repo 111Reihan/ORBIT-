@@ -4,7 +4,7 @@
 
 ### Career guidance for students: find a career that fits, then follow a plan to reach it.
 
-**[Live app](https://infriqa-hackathon.onrender.com)** · **[Architecture](#architecture)** · **[Run locally](#run-locally)**
+**[Live app](https://infriqa-hackathon.onrender.com)** · **[Demo video](https://youtu.be/Np4eBc1jAZ4)** · **[Architecture](#architecture)** · **[Run locally](#run-locally)**
 
 Infriqa Hackathon 2026 submission
 
