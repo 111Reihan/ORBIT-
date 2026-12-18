@@ -38,8 +38,7 @@ Infriqa Hackathon 2026 submission
 
 **[Watch the walkthrough](https://github.com/111Reihan/Infriqa-hackathon/blob/main/docs/orbit-walkthrough.mp4)** (about 3 minutes, with voiceover). It follows a student through Orbit: profile, ranked careers with reasons, skill gaps, a personal roadmap, exams, streaks and progress, the project portfolio, and the Orbit Buddy AI chatbot. The file is in the repo at `docs/orbit-walkthrough.mp4`.
 
-| Suggested chapters | Length |
-|---|---|
+---|---|
 | 1. The problem and the idea | 0:30 |
 | 2. Architecture and design choices | 1:00 |
 | 3. Live demo: explore, assess, plan, exam, track | 2:00 |
