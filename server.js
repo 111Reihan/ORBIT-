@@ -24,7 +24,7 @@ const SECURITY = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-origin',
   ...(SECURE ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@n8n/chat/; style-src 'self' https://cdn.jsdelivr.net/npm/@n8n/chat/; img-src 'self' data:; connect-src 'self' https://reihan111.app.n8n.cloud; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@n8n/chat/; style-src 'self' https://cdn.jsdelivr.net/npm/@n8n/chat/; img-src 'self' data:; connect-src 'self' https://reihan111.app.n8n.cloud https://cdn.jsdelivr.net/npm/@n8n/chat/; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 };
 
 // ---------- helpers ----------
