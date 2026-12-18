@@ -4,15 +4,13 @@
 
 ### Career guidance for students: find a career that fits, then follow a plan to reach it.
 
-**[Live app](https://infriqa-hackathon.onrender.com)** · **[Demo video](https://youtu.be/Np4eBc1jAZ4)** · **[Architecture](#architecture)** · **[Run locally](#run-locally)**
-
-Infriqa Hackathon 2026 submission
+**[Live app](https://orbit-o03l.onrender.com)** · **[Demo video](https://youtu.be/Np4eBc1jAZ4)** · **[Architecture](#architecture)** · **[Run locally](#run-locally)**
 
 </div>
 
 **In one line:** Orbit is for students who do not know what to study or become. Answer a few questions and it ranks 15 careers by fit, explains each score, finds your skill gaps and builds a roadmap. No sign-up, no data leaves your browser.
 
-**Try it in 2 minutes** at the [live app](https://infriqa-hackathon.onrender.com) (the free host can take about 30 seconds to wake up):
+**Try it in 2 minutes** at the [live app](https://orbit-o03l.onrender.com) (the free host can take about 30 seconds to wake up):
 
 1. Scroll or press Space to enter, then pick interests and work style in onboarding.
 2. Open **Careers** and read why the top match scored as it did.
@@ -131,8 +129,8 @@ GitHub Actions runs the unit tests and the browser tests in Chromium, Firefox an
 **1. Get the code**
 
 ```sh
-git clone https://github.com/111Reihan/Infriqa-hackathon.git
-cd Infriqa-hackathon
+git clone https://github.com/111Reihan/ORBIT-.git
+cd ORBIT-
 ```
 
 **2. Install and start**
@@ -184,7 +182,7 @@ Set these environment variables on the host and never commit secrets:
 | Variable | Purpose |
 |---|---|
 | `NODE_ENV=production`, `NODE_VERSION=22`, `TRUST_PROXY=1` | Production mode behind the host's proxy |
-| `BASE_URL` | Public address, such as `https://infriqa-hackathon.onrender.com`. Must be https in production. |
+| `BASE_URL` | Public address, such as `https://orbit-o03l.onrender.com`. Must be https in production. |
 
 `/healthz` shows that the process is up.
 
